@@ -802,6 +802,7 @@ const ui: SettingDef[] = [
   bool('ui.rotateToMe', { category: 'ui', mutability: A, scopes: USER }, true),
   bool('ui.hideMyCards', { category: 'ui', mutability: A, scopes: USER }, false),
   bool('ui.chipLeaderCrown', { category: 'ui', mutability: A, scopes: USER }, true),
+  bool('ui.bountyHunterNet', { category: 'ui', mutability: A, scopes: USER }, true),
   // The player card at the table (opened from the name plate) closes by itself after this many seconds; 0 = stays open.
   int('ui.playerCardSeconds', { category: 'ui', mutability: A, unit: 's', scopes: USER }, 5, 0, 60),
   choice('ui.winImpact', { category: 'ui', mutability: A, scopes: USER }, 'full', ['off', 'subtle', 'full']),

@@ -921,3 +921,13 @@ Nová stránka Správa → Zprávy členům: příjemci podle rolí, přihláše
 - **Ponecháno k rozhodnutí majitele:** dohodu smí navrhnout i organizátor (zakladatel, ředitel, správce), a to i když sám z turnaje vypadl. Jeho návrh nemá automatický souhlas a platí jen se souhlasem všech zbývajících hráčů.
 - **Samostatný nález mimo dohodu (neopraveno, k řešení):** při dokládání karet po all-inu ukazuje přehled turnaje (pořadí se žetony, okno dohody) žetony už podle výsledku handy, i když karty u stolu ještě nejsou otočené. Kdo se podívá, zná výsledek o pár sekund dřív.
 - Testy: `tournament.test.ts` (hráč bez žetonů před zpracováním vyřazení, vyřazený hráč, zastaralý návrh, dohoda během téže handy, rozhodování o rebuy), `deal-button.test.ts` (tlačítko u stolu).
+
+### Okno s informacemi o hráči: jen ze jmenovky a samo se zavře (21. 11. 2026)
+- **Z praxe:** okno vyskakovalo při najetí myší kamkoli na sedadlo (i na karty a žetony), což při hře obtěžovalo.
+- **Nově:** otevře se jen najetím na jméno hráče (na telefonu klepnutím na jméno) a po nastavené době se samo zavře, i když myš na jméně zůstane. Nové osobní nastavení `ui.playerCardSeconds` (výchozí 5 s, 0 = nezavírat). Z klávesnice se dál otevírá zaměřením sedadla a Enterem.
+- Ověřeno u stolu: najetí na karty ani na žetony okno neotevře, najetí na jméno ano, po 5 s zmizí.
+
+### Podběrák pro nejlepšího bounty huntera (21. 11. 2026)
+- **Nově:** v turnaji s bounty má hráč ve hře, který zatím získal na bounty nejvíc, u jména ikonu podběráku (vlastní kreslená ikona, barva podle jmenovky, přílet stejný jako u koruny). Při shodě na prvním místě, nebo dokud nikdo nic nezískal, ji nemá nikdo.
+- Osobní nastavení `ui.bountyHunterNet` (výchozí zapnuto), stejné jako u koruny chipleadera.
+- `bounty-hunter.ts` + test, `TableScreen.tsx` (`NetIcon`), styl `.tk-hunter`. Ověřeno ve zkušebním PKO turnaji s boty.

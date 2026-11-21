@@ -7,6 +7,7 @@ import { scaledPx, useScaleFactor } from '../scale-lock';
 import { useSettings } from '../settings';
 import { useRollingNumber } from './rolling';
 import { chipLeaderOf } from './chip-leader';
+import { bountyHunterOf } from './bounty-hunter';
 import { NoteDialog, NoteDot } from '../pages/notes';
 import type { SoundPlayEvent } from '../sound-client';
 import type { PlayerAction, SeatView, TableView } from '@kb/game-core';
@@ -226,6 +227,9 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
   const bounties = useBounties((view?.seats ?? []).some((s) => (s.wanted ?? 0) > 0) ? tournamentId : null, wantedKey);
   const crownOn = useSettings().values['ui.chipLeaderCrown'] !== false;
   const leaderId = crownOn ? chipLeaderOf(tourInfo?.standings) : null;
+  // Nejlepší bounty hunter turnaje (kdo zatím získal na bounty nejvíc) má u jména podběrák; jde vypnout stejně jako koruna.
+  const netOn = useSettings().values['ui.bountyHunterNet'] !== false;
+  const hunterId = netOn ? bountyHunterOf(tourInfo?.standings) : null;
   const notices = useTableNotices(tableId);
   const waitInfo = useSettings().values['ui.tableWaitInfo'] !== false;
   const roomSize = useTableSize();
@@ -449,7 +453,7 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
                 // Karta hráče se otevírá jen ze jmenovky (najetí myší, klepnutí), ne z karet ani ze žetonů; z klávesnice při zaměření sedadla.
                 onFocus={seat ? (e) => e.target === e.currentTarget && e.currentTarget.matches(':focus-visible') && setHoverSeat(n) : undefined} onBlur={seat ? () => setHoverSeat((h) => (h === n ? null : h)) : undefined} style={{ left: `${pos.left}%`, top: `${pos.top}%`, zIndex: seat && (actionBubbles[n] || soundBubbles[seat.playerId] || seat.reveal || seat.exposed) ? 5 : undefined }}>
                 {seat ? (
-                  <Seat seat={seat} view={view} chipLeader={seat.playerId === leaderId} mine={seat.playerId === userId} offset={clockOffset} inBb={inBb} oddsPct={mainOdds?.entries.find((e) => e.seat === seat.seat)} sound={soundBubbles[seat.playerId]} action={actionBubbles[seat.seat]} deal={deal} dealFrom={view.buttonSeat !== null ? seatPosition(view.buttonSeat, viewerSeat, info.seatCount) : undefined} dealTo={pos} bubbleSide={pos.top > 62 ? (pos.left < 50 ? 'left' : 'right') : undefined} onNameHover={(on) => setHoverSeat((h) => (on ? n : h === n ? null : h))} onNameClick={() => setPinnedSeat((p) => (p === n ? null : n))} onShowCard={seat.playerId === userId && showBar ? (i) => void run(table.show(tableId, i)) : undefined} />
+                  <Seat seat={seat} view={view} chipLeader={seat.playerId === leaderId} bountyHunter={seat.playerId === hunterId} mine={seat.playerId === userId} offset={clockOffset} inBb={inBb} oddsPct={mainOdds?.entries.find((e) => e.seat === seat.seat)} sound={soundBubbles[seat.playerId]} action={actionBubbles[seat.seat]} deal={deal} dealFrom={view.buttonSeat !== null ? seatPosition(view.buttonSeat, viewerSeat, info.seatCount) : undefined} dealTo={pos} bubbleSide={pos.top > 62 ? (pos.left < 50 ? 'left' : 'right') : undefined} onNameHover={(on) => setHoverSeat((h) => (on ? n : h === n ? null : h))} onNameClick={() => setPinnedSeat((p) => (p === n ? null : n))} onShowCard={seat.playerId === userId && showBar ? (i) => void run(table.show(tableId, i)) : undefined} />
                 ) : info.tournament ? null : (
                   <button className="tk-seat-empty" disabled={seated} onClick={() => setDialog({ kind: 'join', seat: n })}>
                     {t('table.sit')}
@@ -679,6 +683,18 @@ const BUBBLE_TONE: Record<Bubble['kind'], string> = {
 };
 
 /** Sedadlo jako na předloze: karty, pod nimi jméno a stack jako text na plátně, dealer button vedle karet. */
+/** Podběrák (ikona nejlepšího bounty huntera): obruč se síťkou a násadou, kreslená barvou okolního textu. */
+function NetIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M15.2 7.2 22 2" strokeWidth="2.4" />
+      <ellipse cx="9" cy="9" rx="7" ry="3" />
+      <path d="M2 9c0 6.5 3.6 12 7 12s7-5.5 7-12" />
+      <path d="M9 12v9M5.4 11.6C5.8 16 7.4 19.6 9 21M12.6 11.6C12.2 16 10.6 19.6 9 21M3 13.6c4 1.9 8 1.9 12 0M4.9 17.4c2.7 1.3 5.5 1.3 8.2 0" strokeWidth="1" />
+    </svg>
+  );
+}
+
 function Seat({
   seat,
   onNameHover,
@@ -696,10 +712,13 @@ function Seat({
   bubbleSide,
   onShowCard,
   chipLeader = false,
+  bountyHunter = false,
 }: {
   seat: SeatView;
   /** Hráč má v turnaji nejvíc žetonů (koruna u jména). */
   chipLeader?: boolean;
+  /** Nejlepší bounty hunter turnaje: u jména má podběrák. */
+  bountyHunter?: boolean;
   /** Klepnutí na vlastní kartu ji ukáže (jen když je ukázání karet právě možné). */
   onShowCard?: (i: 0 | 1) => void;
   /** Myš najela na jmenovku hráče nebo z ní odjela, resp. na jmenovku někdo klepl: otevírá a připíná kartu hráče. */
@@ -830,6 +849,11 @@ function Seat({
         {chipLeader && (
           <span className="tk-crown" role="img" aria-label={t('table.chipLeader')} title={t('table.chipLeader')}>
             👑
+          </span>
+        )}
+        {bountyHunter && (
+          <span className="tk-hunter" role="img" aria-label={t('table.bountyHunter')} title={t('table.bountyHunter')}>
+            <NetIcon />
           </span>
         )}
         <LookName userId={seat.playerId}>{seat.name}</LookName>
