@@ -320,3 +320,7 @@ Sadu divizí přepneš v Nastavení → Skill → Sada divizí: Zvířátka (vý
 ### Prokliky v nastavení
 
 U každého nastavení otevřeš nápovědu klepnutím na **?**. Když nastavení souvisí s jiným nastavením nebo se pohodlněji nastavuje jinde, je pod nápovědou řádek **Souvisí**: šipka **→** tě přenese na jiné nastavení v tomtéž formuláři (karta se sama rozbalí a řádek se zvýrazní), šipka **↗** vede na jinou stránku (Osobní nastavení nebo stránku Správy).
+
+### Stůl na telefonu
+
+Na telefonu jsou sázky, právě provedené akce, šance na výhru a bounty v jednom úsporném řádku přímo pod žetony každého hráče. Střed stolu tak zůstává volný a karty na stole i bank jsou vždy vidět, i když hraje devět hráčů. Bank se ukazuje jen číslem. Kdo chce původní podobu (sázky na stole, bubliny s akcemi), vypne v osobním nastavení **Telefon: sázky a akce u sedadel**. Na počítači se nic nemění.

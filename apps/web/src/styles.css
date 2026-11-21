@@ -1400,6 +1400,31 @@ html[data-mobile-modern] body { overflow: hidden; }
 .tk-bet { font-size: 0.95rem; font-weight: 700; }
 [data-mobile] .tk-bet { font-size: 0.85rem; }
 
+/* Úsporné sedadlo na telefonu: jeden řádek pod žetony (šance, nebo akce či sázka a bounty). Nikdy se neláme a nevyjede z obrazovky:
+   sedadla u kraje stolu ho zarovnávají dovnitř. Používá se jen v mobilním rozložení, počítače se netýká. */
+.kd-seat-line { display: flex; justify-content: center; gap: 2px; white-space: nowrap; }
+.kd-seat-line-left { justify-content: flex-start; }
+.kd-seat-line-right { justify-content: flex-end; }
+.kd-seat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 calc(var(--spacing) * 1);
+  border-radius: var(--tk-shape-radius, 0.375rem);
+  font-family: var(--tk-font-mono, inherit);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.kd-seat-bet { background: var(--tk-color-surface); color: var(--tk-color-text); box-shadow: var(--tk-shape-shadow); }
+.kd-seat-say { animation: tk-pop calc(0.25s / var(--tk-anim-speed)) ease-out both; }
+.kd-seat-odds { width: 1.6rem; height: 0.35rem; }
+@media (prefers-reduced-motion: reduce) {
+  .kd-seat-say { animation: none; }
+}
+/* Oznámení výherce na telefonu: malé a na jeden řádek, ať nezabere střed stolu. */
+[data-mobile] .kd-win-note { max-width: 100%; padding: 0 calc(var(--spacing) * 2); font-size: 0.7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* Při pauze s tlačítkem „Jsem ready“ se stavový řádek nezkracuje na dva řádky: tlačítko se musí vejít celé. */
 [data-mobile-modern] .tk-turn-ready { height: auto; min-height: 2.6rem; overflow: visible; }
 [data-mobile-modern] .tk-turn-ready > p { display: block; -webkit-line-clamp: unset; overflow: visible; }

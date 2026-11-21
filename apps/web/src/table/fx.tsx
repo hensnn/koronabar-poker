@@ -75,9 +75,9 @@ export function useTournamentFx(tournamentId: string | null, view: TableView | u
   return enabled ? list : [];
 }
 
-const place = (active: ActiveFx, userId: string, view: TableView, viewerSeat: number) => {
+const place = (active: ActiveFx, userId: string, view: TableView, viewerSeat: number, spread = 1) => {
   const seat = view.seats.find((s) => s.playerId === userId)?.seat ?? active.seats[userId];
-  return seat === undefined ? null : seatPosition(seat, viewerSeat, view.info.seatCount);
+  return seat === undefined ? null : seatPosition(seat, viewerSeat, view.info.seatCount, spread);
 };
 
 /** Poloha prvku v procentech stolu (hodnoty se předávají do CSS proměnných, styl v JSX nemá nést pevné rozměry). */
@@ -94,14 +94,14 @@ const at = (p: { left: number; top: number }, from?: { left: number; top: number
  * Animace událostí turnaje u stolu: rebuy a add-on (žetony letí na stack a vyskočí přírůstek), vyřazení (razítko),
  * bounty (lebka letí od poraženého k vítězi s částkou), nový level, bublina a vítěz. Hodnoty jsou z nastavení hry.
  */
-export function TableFx({ fx, view, viewerSeat }: { fx: ActiveFx[]; view: TableView; viewerSeat: number }) {
+export function TableFx({ fx, view, viewerSeat, spread = 1 }: { fx: ActiveFx[]; view: TableView; viewerSeat: number; /** Rozprostření sedadel (plný stůl na telefonu), ať efekty míří na skutečná místa. */ spread?: number }) {
   const money = (n: number) => tableMoney(n, view.info);
   return (
     <div className="pointer-events-none absolute inset-0 z-30 overflow-hidden" aria-hidden="true">
       {fx.map((a) => {
         const e = a.e;
         if (e.type === 'rebuy' || e.type === 'addon' || e.type === 'reentry') {
-          const p = place(a, e.userId, view, viewerSeat);
+          const p = place(a, e.userId, view, viewerSeat, spread);
           if (!p) return null;
           const tone = e.type === 'addon' ? 'text-warning' : e.type === 'reentry' ? 'text-accent' : 'text-success';
           const ring = e.type === 'addon' ? 'border-warning' : e.type === 'reentry' ? 'border-accent' : 'border-success';
@@ -119,7 +119,7 @@ export function TableFx({ fx, view, viewerSeat }: { fx: ActiveFx[]; view: TableV
           );
         }
         if (e.type === 'eliminated') {
-          const p = place(a, e.userId, view, viewerSeat);
+          const p = place(a, e.userId, view, viewerSeat, spread);
           if (!p) return null;
           return (
             <div key={a.key} className="tk-fx-stamp absolute -translate-x-1/2 -translate-y-1/2 -rotate-12 rounded-md border-2 border-danger bg-surface px-2 py-0.5 text-sm font-extrabold uppercase text-danger" style={at(p)}>
@@ -128,12 +128,12 @@ export function TableFx({ fx, view, viewerSeat }: { fx: ActiveFx[]; view: TableV
           );
         }
         if (e.type === 'knockout') {
-          const from = place(a, e.victimId, view, viewerSeat);
+          const from = place(a, e.victimId, view, viewerSeat, spread);
           if (!from) return null;
           return (
             <div key={a.key}>
               {e.byIds.map((id) => {
-                const to = place(a, id, view, viewerSeat);
+                const to = place(a, id, view, viewerSeat, spread);
                 if (!to) return null;
                 return (
                   <div key={id}>

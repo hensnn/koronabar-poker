@@ -42,9 +42,22 @@ export function parseList(text: string, fallback: number[]): number[] {
 }
 export const quickBetDefaults = { postflop: POSTFLOP_DEFAULT, preflop: PREFLOP_DEFAULT };
 
-/** Pozice sedadla na oválu (v procentech); vlastní místo je vždy dole. */
-export function seatPosition(seat: number, viewerSeat: number | null, count: number) {
+/**
+ * Pozice sedadla na oválu (v procentech); vlastní místo je vždy dole.
+ * `spread` menší než 1 tlačí sedadla horní poloviny stolu výš (ovál se nahoře blíží zaoblenému obdélníku), takže pás uprostřed
+ * stolu s kartami a bankem zůstane volný; používá to plný stůl na telefonu. S hodnotou 1 (výchozí) je to čistý ovál.
+ */
+export function seatPosition(seat: number, viewerSeat: number | null, count: number, spread = 1) {
   const rel = (seat - (viewerSeat ?? 0) + count) % count;
   const angle = Math.PI / 2 + (rel * 2 * Math.PI) / count;
-  return { left: 50 + 44 * Math.cos(angle), top: 50 + 40 * Math.sin(angle) };
+  const sin = Math.sin(angle);
+  // Odsouvají se jen sedadla v horní polovině (nahoru, pryč od karet); spodní zůstávají, ať se netlačí na moje místo.
+  const y = spread === 1 || sin >= 0 ? sin : -(Math.abs(sin) ** spread);
+  return { left: 50 + 44 * Math.cos(angle), top: 50 + 40 * y };
 }
+
+/** Od kolika sedadel a s jakým rozprostřením se na telefonu (úsporné zobrazení) sedadla odsouvají od středního pásu stolu. */
+export const DENSE_SEATS = 7;
+export const DENSE_SPREAD = 0.7;
+/** Rozprostření sedadel pro daný stůl: plný stůl v úsporném telefonním zobrazení má volnější střed, jinak čistý ovál. */
+export const seatSpread = (compact: boolean, count: number): number => (compact && count >= DENSE_SEATS ? DENSE_SPREAD : 1);

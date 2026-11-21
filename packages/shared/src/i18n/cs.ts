@@ -459,6 +459,8 @@ export const cs: Record<string, string> = {
   'settings.ui.mobileTableHeight.help': 'Protáhne nebo zkrátí stůl na výšku (70 až 130 %). Vyšší stůl dává sedadlům víc místa, ale zbývá méně prostoru pro widgety pod stolem; stůl se nikdy nezvětší tak, aby zakryl ovládací panel. Rychle se mění tlačítkem 📐 v nabídce ☰.',
   'table.height.title': 'Výška stolu',
   'table.height.hint': 'Vyšší stůl = víc místa pro sedadla, méně pro widgety pod stolem.',
+  'settings.ui.mobileCompactSeats.label': 'Telefon: sázky a akce u sedadel',
+  'settings.ui.mobileCompactSeats.help': 'Na telefonu se sázka, právě provedená akce, šance na výhru a bounty ukazují v jednom úsporném řádku přímo u sedadla hráče. Střed stolu tak zůstane volný a karty i bank jsou vždy vidět. Vypnuto: sázky leží na stole a akce se ukazují v bublinách jako na počítači.',
   'settings.ui.mobileAutoShrink.label': 'Telefon: automaticky zmenšit při 8 a více sedadlech',
   'settings.ui.mobileAutoShrink.help': 'Při osmi, devíti nebo deseti sedadlech se prvky na stole samy o kousek zmenší (92, 85 a 80 %), aby se nepřekrývaly. Násobí se s měřítkem výše.',
   'table.scale.title': 'Velikost prvků na stole',

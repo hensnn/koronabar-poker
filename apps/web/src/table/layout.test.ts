@@ -88,3 +88,50 @@ describe('vypnutí levého nebo pravého panelu', () => {
     expect(l.left).toEqual([...LEFT_DEFAULT]);
   });
 });
+
+// ---- rozmístění sedadel: počítač se nesmí změnit, plný stůl na telefonu má volný střední pás ----
+import { DENSE_SEATS, DENSE_SPREAD, seatPosition, seatSpread } from './format';
+
+describe('rozmístění sedadel', () => {
+  it('na počítači (a všude s rozprostřením 1) je to stejný ovál jako dřív', () => {
+    // Hodnoty zapsané před úpravou pro telefon: zajišťují, že se vzhled na počítači nepohne.
+    const round = (p: { left: number; top: number }) => [Math.round(p.left * 100) / 100, Math.round(p.top * 100) / 100];
+    expect(round(seatPosition(0, 0, 9))).toEqual([50, 90]);
+    expect(round(seatPosition(1, 0, 9))).toEqual([21.72, 80.64]);
+    expect(round(seatPosition(2, 0, 9))).toEqual([6.67, 56.95]);
+    expect(round(seatPosition(3, 0, 9))).toEqual([11.89, 30]);
+    expect(round(seatPosition(4, 0, 9))).toEqual([34.95, 12.41]);
+    expect(round(seatPosition(3, 0, 6))).toEqual([50, 10]);
+    expect(round(seatPosition(5, 2, 6))).toEqual([50, 10]);
+    for (const count of [2, 3, 6, 9, 10]) for (let s = 0; s < count; s++) expect(seatPosition(s, 0, count, 1)).toEqual(seatPosition(s, 0, count));
+    expect(seatSpread(false, 9)).toBe(1);
+    expect(seatSpread(false, 10)).toBe(1);
+  });
+
+  it('úsporný telefon: až plný stůl se rozprostírá, malý stůl zůstává oválem', () => {
+    expect(seatSpread(true, DENSE_SEATS - 1)).toBe(1);
+    expect(seatSpread(true, DENSE_SEATS)).toBe(DENSE_SPREAD);
+    expect(seatSpread(true, 10)).toBe(DENSE_SPREAD);
+  });
+
+  it('plný stůl na telefonu: žádné sedadlo neleží ve středním pásu s kartami a bankem a moje místo zůstává dole', () => {
+    for (const count of [7, 8, 9, 10]) {
+      const spread = seatSpread(true, count);
+      expect(seatPosition(0, 0, count, spread)).toEqual({ left: 50, top: 90 });
+      for (let s = 0; s < count; s++) {
+        const p = seatPosition(s, 0, count, spread);
+        // Střední pás (karty na stole a bank) je zhruba mezi 37 a 59 % výšky stolu. Smí v něm být jen sedadlo úplně u kraje
+        // (při 8 hráčích sedí dva přesně uprostřed stran), které na karty vodorovně nedosáhne.
+        const atEdge = Math.abs(p.left - 50) >= 42;
+        expect(p.top < 37 || p.top > 59 || atEdge, `${count} sedadel, sedadlo ${s}: left ${p.left}, top ${p.top}`).toBe(true);
+        expect(p.left).toBeGreaterThanOrEqual(6);
+        expect(p.left).toBeLessThanOrEqual(94);
+        // vodorovná poloha se nemění; svisle se hýbou jen sedadla horní poloviny (nahoru), spodní zůstávají na oválu
+        const oval = seatPosition(s, 0, count);
+        expect(p.left).toBeCloseTo(oval.left, 6);
+        if (oval.top >= 50) expect(p.top).toBeCloseTo(oval.top, 6);
+        else expect(p.top).toBeLessThanOrEqual(oval.top);
+      }
+    }
+  });
+});

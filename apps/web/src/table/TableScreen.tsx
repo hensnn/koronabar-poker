@@ -17,7 +17,7 @@ import { ackErrorText, get } from '../api';
 import { useSession } from '../session';
 import { ActionBar } from './ActionBar';
 import { CardView } from './CardView';
-import { formatAmount, seatPosition, tableMoney } from './format';
+import { formatAmount, seatPosition, seatSpread, tableMoney } from './format';
 import { Panel } from './Panel';
 import { Resizable } from './resizable';
 import { useTableWidgets } from './widgets';
@@ -64,8 +64,10 @@ const runCardDelay = (index: number) => RUN_FIRST_MS + index * RUN_STEP_MS;
 const runDelayStyle = (fresh: number) => ({ animationDelay: `${fresh === 0 ? 0 : runCardDelay(fresh)}ms` });
 
 /** Sázka hráče leží mezi jeho sedadlem a středem stolu; na telefonu blíž ke středu, aby ji nezakrývaly karty. */
-function betPosition(seat: number, viewerSeat: number | null, count: number, mobile: boolean, mineCardsTop: number | null = null) {
-  const p = seatPosition(seat, viewerSeat, count);
+function betPosition(seat: number, viewerSeat: number | null, count: number, mobile: boolean, mineCardsTop: number | null = null, atSeat = false, spread = 1) {
+  const p = seatPosition(seat, viewerSeat, count, spread);
+  // Úsporný telefon: sázka je součást sedadla (viz `compact` u Seat), žetony při stažení do banku proto vylétají od sedadla.
+  if (atSeat) return { left: 50 + (p.left - 50) * BET_AT_SEAT, top: 50 + (p.top - 50) * BET_AT_SEAT };
   const fx = mobile ? 0.5 : 0.52;
   const fy = mobile ? 0.4 : 0.6;
   const pos = { left: 50 + (p.left - 50) * fx, top: 50 + (p.top - 50) * fy };
@@ -76,6 +78,8 @@ function betPosition(seat: number, viewerSeat: number | null, count: number, mob
 
 /** O kolik procent výšky stolu leží střed sázky nad horním okrajem mých karet (výška hromádky žetonů s částkou). */
 const BET_ABOVE_CARDS = 9;
+/** Úsporný telefon: odkud (v podílu cesty ze středu k sedadlu) vylétají žetony sázky, která se kreslí přímo u sedadla. */
+const BET_AT_SEAT = 0.8;
 
 export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern = false }: Props) {
   // Jen výřezy stavu sítě: změna přítomnosti v chatu nebo jiného stolu stůl nepřekresluje.
@@ -96,6 +100,10 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
   const winImpactPref = String(useSettings().values['ui.winImpact'] ?? 'full');
   const mobile = useMobileLayout();
   const betChips = useSettings().values['ui.betChips'] !== false;
+  // Telefon: sázka, akce a šance jsou v jednom úsporném řádku u sedadla, aby střed stolu (karty a bank) nic nezakrývalo.
+  // Na počítači se nic nemění. Jde vypnout osobním nastavením (pak se sázky kreslí na stole jako dřív).
+  const compactPref = useSettings().values['ui.mobileCompactSeats'] !== false;
+  const compactSeats = mobile && compactPref;
   // Pohyb žetonů: konec ulice (sázky do potu) a konec handy (pot k výherci); polohy se počítají jako u sedadel a sázek.
   const sweepSeat = () => {
     const v = view!;
@@ -133,8 +141,8 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
     return () => window.removeEventListener('resize', measure);
   }, [mySeatNo, seatCount, viewerSeatNo, rotate, mobile]);
   const sweeps = useChipSweeps(view, betChips, {
-    bet: (seat) => betPosition(seat, sweepSeat().viewer, sweepSeat().count, mobile, mineCardsTop),
-    seat: (seat) => seatPosition(seat, sweepSeat().viewer, sweepSeat().count),
+    bet: (seat) => betPosition(seat, sweepSeat().viewer, sweepSeat().count, mobile, mineCardsTop, compactSeats, seatSpread(compactSeats, sweepSeat().count)),
+    seat: (seat) => seatPosition(seat, sweepSeat().viewer, sweepSeat().count, seatSpread(compactSeats, sweepSeat().count)),
     pot: { left: 50, top: 52 },
   });
   usePlanExecutor(view, tableId);
@@ -300,10 +308,13 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
         {t('table.pot')}: {formatAmount(view.totalPot, info, inBb)}
         {view.bombPot && <span className="ml-2 rounded-md bg-accent px-2 text-on-act">{t('table.bombPot')}</span>}
       </span>
-      {betChips && settledPot > 0 && <ChipStack amount={settledPot} unit={info.smallBlind} />}
+      {/* Úsporný telefon: bank jen číslem, sloupec žetonů by na malém stole zakrýval karty. */}
+      {betChips && settledPot > 0 && !compactSeats && <ChipStack amount={settledPot} unit={info.smallBlind} />}
     </div>
   );
   const seatNumbers = Array.from({ length: info.seatCount }, (_, i) => i);
+  // Plný stůl na telefonu: sedadla se odsunou od středního pásu, kde leží karty a bank (na počítači čistý ovál jako dřív).
+  const spread = seatSpread(compactSeats, info.seatCount);
   // Otočení stolu: moje místo dole uprostřed (výchozí), jinak pevné pozice podle čísel sedadel.
   const viewerSeat = rotate ? (view.viewerSeat ?? mine?.seat ?? 0) : 0;
   const odds = view.odds;
@@ -333,7 +344,7 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
             )}
           </div>
         )}
-        {fx.length > 0 && <TableFx fx={fx} view={view} viewerSeat={view.viewerSeat ?? 0} />}
+        {fx.length > 0 && <TableFx fx={fx} view={view} viewerSeat={view.viewerSeat ?? 0} spread={seatSpread(compactSeats, view.info.seatCount)} />}
         {notices.length > 0 && (
           <div role="status" className="pointer-events-none absolute inset-x-0 top-2 z-20 flex flex-col items-center gap-1">
             {notices.map((n) => (
@@ -397,7 +408,7 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
               </ul>
             )}
             {view.winners && (
-              <div role="status" className="tk-pop rounded-md bg-primary px-3 py-1 text-sm text-on-primary">
+              <div role="status" className="kd-win-note tk-pop rounded-md bg-primary px-3 py-1 text-sm text-on-primary">
                 {view.winners
                   .map((w) => `${view.seats.find((s) => s.seat === w.seat)?.name ?? ''}: +${formatAmount(w.amount, info, inBb)}${w.hand ? ` (${t(w.hand.key, w.hand.params)})` : ''}`)
                   .join(' · ')}
@@ -405,12 +416,12 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
             )}
           </div>
 
-          {/* sázky uvnitř oválu */}
+          {/* sázky uvnitř oválu (v úsporném telefonním zobrazení jsou u sedadel) */}
           {view.seats
-            .filter((s) => s.bet > 0)
+            .filter((s) => s.bet > 0 && !compactSeats)
             .map((s) => {
               const p = betPosition(s.seat, viewerSeat, info.seatCount, mobile, mineCardsTop);
-              const from = seatPosition(s.seat, viewerSeat, info.seatCount);
+              const from = seatPosition(s.seat, viewerSeat, info.seatCount, spread);
               return (
                 <div key={`bet-${s.seat}-${s.bet}`} className={`tk-chip-fly absolute -translate-x-1/2 -translate-y-1/2 ${betChips ? 'tk-bet-wrap flex flex-col items-center gap-0.5' : 'tk-bet'}`} style={{ left: `${p.left}%`, top: `${p.top}%`, ['--from-left' as string]: `${from.left}%`, ['--from-top' as string]: `${from.top}%` }}>
                   {betChips ? (
@@ -429,7 +440,7 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
           {/* sedadla po obvodu */}
           {seatNumbers.map((n) => {
             const seat = view.seats.find((s) => s.seat === n);
-            const pos = seatPosition(n, viewerSeat, info.seatCount);
+            const pos = seatPosition(n, viewerSeat, info.seatCount, spread);
             return (
               // Sedadlo s bublinou nebo štítkem musí ležet nad sousedními sedadly i nad sázkami (každé sedadlo je vlastní vrstva).
               <div
@@ -453,7 +464,7 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
                 // Karta hráče se otevírá jen ze jmenovky (najetí myší, klepnutí), ne z karet ani ze žetonů; z klávesnice při zaměření sedadla.
                 onFocus={seat ? (e) => e.target === e.currentTarget && e.currentTarget.matches(':focus-visible') && setHoverSeat(n) : undefined} onBlur={seat ? () => setHoverSeat((h) => (h === n ? null : h)) : undefined} style={{ left: `${pos.left}%`, top: `${pos.top}%`, zIndex: seat && (actionBubbles[n] || soundBubbles[seat.playerId] || seat.reveal || seat.exposed) ? 5 : undefined }}>
                 {seat ? (
-                  <Seat seat={seat} view={view} chipLeader={seat.playerId === leaderId} bountyHunter={seat.playerId === hunterId} mine={seat.playerId === userId} offset={clockOffset} inBb={inBb} oddsPct={mainOdds?.entries.find((e) => e.seat === seat.seat)} sound={soundBubbles[seat.playerId]} action={actionBubbles[seat.seat]} deal={deal} dealFrom={view.buttonSeat !== null ? seatPosition(view.buttonSeat, viewerSeat, info.seatCount) : undefined} dealTo={pos} bubbleSide={pos.top > 62 ? (pos.left < 50 ? 'left' : 'right') : undefined} onNameHover={(on) => setHoverSeat((h) => (on ? n : h === n ? null : h))} onNameClick={() => setPinnedSeat((p) => (p === n ? null : n))} onShowCard={seat.playerId === userId && showBar ? (i) => void run(table.show(tableId, i)) : undefined} />
+                  <Seat seat={seat} view={view} chipLeader={seat.playerId === leaderId} bountyHunter={seat.playerId === hunterId} mine={seat.playerId === userId} offset={clockOffset} inBb={inBb} oddsPct={mainOdds?.entries.find((e) => e.seat === seat.seat)} sound={soundBubbles[seat.playerId]} action={actionBubbles[seat.seat]} deal={deal} dealFrom={view.buttonSeat !== null ? seatPosition(view.buttonSeat, viewerSeat, info.seatCount, spread) : undefined} dealTo={pos} bubbleSide={pos.top > 62 ? (pos.left < 50 ? 'left' : 'right') : undefined} compact={compactSeats} edge={pos.left < SEAT_EDGE ? 'left' : pos.left > 100 - SEAT_EDGE ? 'right' : undefined} onNameHover={(on) => setHoverSeat((h) => (on ? n : h === n ? null : h))} onNameClick={() => setPinnedSeat((p) => (p === n ? null : n))} onShowCard={seat.playerId === userId && showBar ? (i) => void run(table.show(tableId, i)) : undefined} />
                 ) : info.tournament ? null : (
                   <button className="tk-seat-empty" disabled={seated} onClick={() => setDialog({ kind: 'join', seat: n })}>
                     {t('table.sit')}
@@ -672,6 +683,9 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
   );
 }
 
+/** Sedadlo blíž než tolik procent šířky stolu od kraje zarovnává svůj úsporný řádek dovnitř stolu, aby nevyjel z obrazovky. */
+const SEAT_EDGE = 22;
+
 const BUBBLE_TONE: Record<Bubble['kind'], string> = {
   fold: 'bg-act-fold text-on-act',
   reraise: 'bg-act-raise text-on-act',
@@ -713,12 +727,18 @@ function Seat({
   onShowCard,
   chipLeader = false,
   bountyHunter = false,
+  compact = false,
+  edge,
 }: {
   seat: SeatView;
   /** Hráč má v turnaji nejvíc žetonů (koruna u jména). */
   chipLeader?: boolean;
   /** Nejlepší bounty hunter turnaje: u jména má podběrák. */
   bountyHunter?: boolean;
+  /** Úsporné zobrazení na telefonu: sázka, akce a šance jsou v jednom řádku pod žetony místo na stole a v bublině. */
+  compact?: boolean;
+  /** Sedadlo u levého nebo pravého kraje stolu: úsporný řádek se zarovná dovnitř stolu. */
+  edge?: 'left' | 'right';
   /** Klepnutí na vlastní kartu ji ukáže (jen když je ukázání karet právě možné). */
   onShowCard?: (i: 0 | 1) => void;
   /** Myš najela na jmenovku hráče nebo z ní odjela, resp. na jmenovku někdo klepl: otevírá a připíná kartu hráče. */
@@ -832,7 +852,7 @@ function Seat({
             ✨
           </span>
         )}
-        {(action || sound) && (
+        {(action || sound) && !compact && (
           <span key={action?.key ?? sound?.name} role="status" className={`tk-bubble ${bubbleSide ? `tk-bubble-${bubbleSide}` : ''} ${action ? `tk-say-${action.kind} ${BUBBLE_TONE[action.kind]}` : 'tk-say-call bg-surface text-text'}`}>
             {action ? action.text : `${sound!.emoji} ${sound!.name}`}
           </span>
@@ -865,7 +885,43 @@ function Seat({
         {seat.hasCards && status && <span className="ml-1 text-xs opacity-80">{status}</span>}
       </div>
       {acting && <TimerBar deadline={view.deadline} offset={offset} bank={view.bankActive} />}
-      {((seat.wanted ?? 0) > 0 || (seat.bounty ?? 0) > 0 || pct) && (
+      {compact ? (
+        // Jeden řádek, vždy nejvýš to nejdůležitější: při dokládání karet šance, jinak právě provedená akce nebo sázka a bounty.
+        (pct && oddsPct) || action || sound || seat.bet > 0 || (seat.wanted ?? 0) > 0 || (seat.bounty ?? 0) > 0 ? (
+          <div className={`kd-seat-line ${edge ? `kd-seat-line-${edge}` : ''}`}>
+            {pct && oddsPct ? (
+              <span className="kd-seat-chip bg-info text-on-act">
+                {oddsStyle !== 'number' && <progress className="tk-odds-bar kd-seat-odds" max={100} value={Math.round(oddsPct.win * 100)} aria-hidden />}
+                {oddsStyle !== 'bar' && pct}
+              </span>
+            ) : (
+              <>
+                {action || sound ? (
+                  <span key={action?.key ?? sound?.name} role="status" className={`kd-seat-chip kd-seat-say ${action ? BUBBLE_TONE[action.kind] : 'bg-surface text-text'}`}>
+                    {action ? action.text : `${sound!.emoji} ${sound!.name}`}
+                  </span>
+                ) : seat.bet > 0 ? (
+                  <span className="kd-seat-chip kd-seat-bet" title={t('table.bet')}>
+                    {formatAmount(seat.bet, view.info, inBb)}
+                  </span>
+                ) : (
+                  (seat.wanted ?? 0) > 0 && (
+                    <span className="kd-seat-chip bg-danger text-on-primary" title={t('tournament.wanted')}>
+                      ⚑{seat.wanted}
+                    </span>
+                  )
+                )}
+                {/* Dokud je vidět právě provedená akce (pár sekund), bounty ustoupí, aby se řádek vešel. */}
+                {(seat.bounty ?? 0) > 0 && !action && !sound && (
+                  <span className="kd-seat-chip bg-accent text-on-act" title={t('tournament.head')}>
+                    ☠{seat.bounty}
+                  </span>
+                )}
+              </>
+            )}
+          </div>
+        ) : null
+      ) : ((seat.wanted ?? 0) > 0 || (seat.bounty ?? 0) > 0 || pct) && (
         <div className="flex justify-center gap-1">
           {(seat.wanted ?? 0) > 0 && (
             <span className="rounded-md bg-danger px-1 font-mono text-xs text-on-primary" title={t('tournament.wanted')}>

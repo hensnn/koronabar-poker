@@ -870,6 +870,8 @@ const ui: SettingDef[] = [
   int('ui.mobileTableScale', { category: 'ui', mutability: A, scopes: USER, unit: '%' }, 100, 60, 110),
   int('ui.mobileTableHeight', { category: 'ui', mutability: A, scopes: USER, unit: '%' }, 100, 70, 130),
   bool('ui.mobileAutoShrink', { category: 'ui', mutability: A, scopes: USER }, true),
+  // Phone table: bets, actions and odds live in one compact line at the seat so the board and the pot stay uncovered.
+  bool('ui.mobileCompactSeats', { category: 'ui', mutability: A, scopes: USER }, true),
   int('ui.mobileTableScaleLandscape', { category: 'ui', mutability: A, scopes: USER, unit: '%' }, 100, 60, 110),
   text('ui.mobileOrderLandscape', { category: 'ui', mutability: A, scopes: USER }, '', 800),
   text('ui.mobileOrder', { category: 'ui', mutability: A, scopes: USER }, '', 800),
