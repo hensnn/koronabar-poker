@@ -1,3 +1,4 @@
+import { AutoLink } from '../auto-link';
 import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { t } from '@kb/shared';
@@ -173,7 +174,7 @@ export function SoundPalette({ target, small = false }: { target: { kind: 'table
         >
           <input className="sticky top-0 z-10 rounded-sm border border-line bg-surface px-2 py-0.5 text-sm" aria-label={t('sounds.search')} placeholder={t('sounds.search')} value={q} onChange={(e) => setQ(e.target.value)} />
           {msg && <p className="text-xs text-danger">{msg}</p>}
-          {usable.length === 0 && <p className="text-sm text-muted">{t('sounds.none')}</p>}
+          {usable.length === 0 && <p className="text-sm text-muted"><AutoLink text={t('sounds.none')} /></p>}
           {favorites.length > 0 && (
             <section>
               <h3 className="text-xs leading-tight text-muted">{t('sounds.favorites')}</h3>
@@ -484,7 +485,7 @@ export function SoundLibrary() {
     >
       <div className="flex flex-col gap-4">
         <JinglePicker />
-        <p className="text-sm text-muted">{t('sounds.intro')}</p>
+        <p className="text-sm text-muted"><AutoLink text={t('sounds.intro')} /></p>
         {error && <Notice kind="error">{error}</Notice>}
 
         <section className="flex flex-col gap-2">

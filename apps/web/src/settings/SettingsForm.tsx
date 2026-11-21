@@ -3,6 +3,7 @@ import { Button, NumInput } from '../ui';
 import { foldScope, setFolds, useFold } from '../fold-state';
 import { Link, queryParam, useLocation } from '../router';
 import { can, useSession } from '../session';
+import { AutoLink } from '../auto-link';
 import {
   categoryKey,
   categoryRank,
@@ -16,6 +17,7 @@ import {
   labelKey,
   LINK_PAGES,
   scopeAllowed,
+  SETTING_EDITED_AT,
   settingLinks,
   buyInInCurrency,
   optionKey,
@@ -91,6 +93,11 @@ export function orderCategories(cats: string[], first?: string[]): string[] {
   return cats.map((c) => (CATEGORY_ORDER.includes(c) ? wanted[i++]! : c));
 }
 
+/** Událost, kterou si lišta neuložených změn (nebo kdokoli mimo formulář) vyžádá skok na nastavení. */
+const JUMP_EVENT = 'kb:setting-jump';
+/** Požádá otevřený formulář nastavení, aby přešel na dané nastavení (rozbalí kartu a řádek zvýrazní). */
+export const jumpToSetting = (key: string): void => void window.dispatchEvent(new CustomEvent(JUMP_EVENT, { detail: key }));
+
 /** Proklik z nápovědy nebo z chyby: na nastavení v tomto formuláři (`key`), nebo jinam v aplikaci (`to`). */
 export type SettingLink = { label: string; title?: string } & ({ key: string } | { to: string });
 
@@ -110,6 +117,21 @@ export function outsideLink(def: SettingDef, path: string, allow: { global: bool
         ? { to: `/admin/nastaveni?nastaveni=${def.key}`, place: `${t('nav.admin')} → ${t('admin.settings')}` }
         : null;
   return link && link.to.split('?')[0] !== path ? link : null;
+}
+
+/**
+ * Kolik závislých nastavení je u kterého nastavení teď schovaných: patří do tohoto formuláře, ale nejsou vidět, protože
+ * nadřazené nastavení (které vidět je) je vypnuté nebo má jinou volbu.
+ */
+export function hiddenDependents(registry: SettingsRegistry, allowedKeys: (d: SettingDef) => boolean, present: ReadonlySet<string>, gameKind?: 'cash' | 'tournament' | 'live'): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const d of registry.all()) {
+    const parent = d.dependsOn?.key;
+    if (!parent || !allowedKeys(d) || present.has(d.key) || !present.has(parent)) continue;
+    if (gameKind && d.appliesTo && d.appliesTo !== 'all' && d.appliesTo !== gameKind) continue;
+    out.set(parent, (out.get(parent) ?? 0) + 1);
+  }
+  return out;
 }
 
 /** Rozbalovací panel: hlavička s názvem, počtem položek a odznakem změn; obsah se ukáže po rozbalení. */
@@ -244,6 +266,17 @@ export function SettingsForm(p: Props) {
     if (wanted && present.has(wanted)) goTo(wanted);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wanted]);
+  // Skok vyžádaný zvenku formuláře (lišta neuložených změn): jen když nastavení v tomto formuláři je.
+  useEffect(() => {
+    const onJump = (e: Event) => {
+      const key = (e as CustomEvent<string>).detail;
+      if (present.has(key)) goTo(key);
+    };
+    window.addEventListener(JUMP_EVENT, onJump);
+    return () => window.removeEventListener(JUMP_EVENT, onJump);
+  }, [present, goTo]);
+  /** Kolik voleb se u tohoto nastavení ukáže až po zapnutí (nebo jiné volbě): závislá nastavení, která teď nejsou vidět. */
+  const hiddenUnder = useMemo(() => hiddenDependents(registry, allowedKeys, present, gameKind), [registry, allowedKeys, present, gameKind]);
   const allow = { global: can(me, 'nastaveni.globalni'), templates: can(me, 'nastaveni.sablony.sprava') || can(me, 'nastaveni.globalni') };
   /** Proklik na cíl (nastavení nebo stránku) tak, jak ho má tento formulář ukázat; null = cíl není odsud dosažitelný. */
   const linkTo = (target: string): SettingLink | null => {
@@ -265,7 +298,7 @@ export function SettingsForm(p: Props) {
   };
   const linksOf = (key: string): SettingLink[] => settingLinks(registry, key).map(linkTo).filter((x): x is SettingLink => x !== null);
 
-  const row = (d: SettingDef) => <Row key={d.key} def={d} {...p} rowClass={`border-l-4 ${tone(d.category).row}`} links={linksOf(d.key)} linkTo={linkTo} onGo={goTo} highlight={jump?.key === d.key} />;
+  const row = (d: SettingDef) => <Row key={d.key} def={d} {...p} rowClass={`border-l-4 ${tone(d.category).row}`} links={linksOf(d.key)} linkTo={linkTo} onGo={goTo} highlight={jump?.key === d.key} hiddenCount={hiddenUnder.get(d.key) ?? 0} editedAt={SETTING_EDITED_AT[d.key] ? linkTo(SETTING_EDITED_AT[d.key]!) : null} />;
   const setAll = (value: boolean) => {
     const keys = (active?.cats ?? []).flatMap((c) => [c, ...panelGroupIds(c).map((g) => `${c}/${g}`)]);
     setFolds(keys.map((k) => ({ id: foldPrefix + k, open: value, def: false })));
@@ -382,7 +415,7 @@ function LinkList({ links, onGo }: { links: SettingLink[]; onGo: (key: string) =
   );
 }
 
-function Row({ def, values, origins, editScope, onChange, onReset, issues, pendingKeys, rowClass = '', links = [], linkTo, onGo, highlight = false }: Props & { def: SettingDef; rowClass?: string; /** Prokliky na související nastavení a stránky (ukazují se v nápovědě). */ links?: SettingLink[]; linkTo?: (target: string) => SettingLink | null; onGo?: (key: string) => void; /** Sem právě vedl proklik: řádek je zvýrazněný. */ highlight?: boolean }) {
+function Row({ def, values, origins, editScope, onChange, onReset, issues, pendingKeys, rowClass = '', links = [], linkTo, onGo, highlight = false, hiddenCount = 0, editedAt = null }: Props & { def: SettingDef; rowClass?: string; /** Kolik závislých voleb je teď schovaných (ukážou se po zapnutí nebo jiné volbě). */ hiddenCount?: number; /** Stránka, kde se nastavení upravuje pohodlně (pole je tu jen jako technický text). */ editedAt?: SettingLink | null; /** Prokliky na související nastavení a stránky (ukazují se v nápovědě). */ links?: SettingLink[]; linkTo?: (target: string) => SettingLink | null; onGo?: (key: string) => void; /** Sem právě vedl proklik: řádek je zvýrazněný. */ highlight?: boolean }) {
   const value = values[def.key] as SettingValue;
   const unsaved = pendingKeys?.includes(def.key) ?? false;
   const origin = origins[def.key] ?? 'default';
@@ -418,8 +451,8 @@ function Row({ def, values, origins, editScope, onChange, onReset, issues, pendi
                 {when.icon}
               </span>
             )}
-            <button type="button" className="ml-2 rounded-full border border-line px-1.5 text-xs text-muted" aria-expanded={helpOpen} aria-label={t('settings.helpToggle')} title={t('settings.helpToggle')} onClick={() => setHelpOpen(!helpOpen)}>
-              ?
+            <button type="button" className="ml-2 rounded-full border border-line px-1.5 text-xs text-muted" aria-expanded={helpOpen} aria-label={t('settings.helpToggle')} title={links.length > 0 ? t('settings.hasLinks') : t('settings.helpToggle')} onClick={() => setHelpOpen(!helpOpen)}>
+              ?{links.length > 0 && <span aria-hidden="true"> →</span>}
             </button>
             </span>
             <span className={`shrink-0 text-sm ${own ? 'text-primary' : 'text-muted'}`}>
@@ -434,16 +467,32 @@ function Row({ def, values, origins, editScope, onChange, onReset, issues, pendi
           </div>
         </div>
       </div>
-      {!isBool && (
-        <div className="mt-1">
-          <Control def={def} id={id} value={value} onChange={(v) => onChange(def.key, v)} />
-          {buyInInCurrency(def.key, Number(value), values) && <p className="mt-1 text-sm text-muted">= {buyInInCurrency(def.key, Number(value), values)}</p>}
+      {!isBool && editedAt && onGo ? (
+        // Technické pole (klíče oddělené čárkou, identifikátor): místo něj odkaz tam, kde se to nastavuje pohodlně; ruční úprava po rozbalení.
+        <div className="mt-1 text-sm">
+          <p className="flex flex-wrap items-center gap-1 text-muted">
+            {t('settings.editedAt')} <LinkList links={[editedAt]} onGo={onGo} />
+          </p>
+          <details className="mt-1">
+            <summary className="cursor-pointer text-xs text-muted">{t('settings.editManually')}</summary>
+            <div className="mt-1">
+              <Control def={def} id={id} value={value} onChange={(v) => onChange(def.key, v)} />
+            </div>
+          </details>
         </div>
+      ) : (
+        !isBool && (
+          <div className="mt-1">
+            <Control def={def} id={id} value={value} onChange={(v) => onChange(def.key, v)} />
+            {buyInInCurrency(def.key, Number(value), values) && <p className="mt-1 text-sm text-muted">= {buyInInCurrency(def.key, Number(value), values)}</p>}
+          </div>
+        )
       )}
+      {hiddenCount > 0 && <p className="mt-1 text-xs text-muted">↳ {t(isBool ? 'settings.hiddenByToggle' : 'settings.hiddenByChoice', { n: hiddenCount })}</p>}
       {helpOpen && (
         <div className="mt-1 border-t border-line pt-1 text-sm text-muted">
           <p>
-            {t(helpKey(def.key))}
+            <AutoLink text={t(helpKey(def.key))} />
             {badge}
           </p>
           {links.length > 0 && onGo && (
@@ -544,7 +593,7 @@ function Control({
 }
 
 /** Přilepená lišta dole: počet neuložených změn, Uložit a Zahodit. Při odchodu ze stránky prohlížeč varuje. */
-export function UnsavedBar({ count, disabled, onSave, onDiscard, problems = [] }: { count: number; disabled?: boolean; onSave: () => void; onDiscard: () => void; /** Proč nejde uložit (texty chyb). */ problems?: string[] }) {
+export function UnsavedBar({ count, disabled, onSave, onDiscard, problems = [] }: { count: number; disabled?: boolean; onSave: () => void; onDiscard: () => void; /** Proč nejde uložit: text chyby a nastavení, kterých se týká (klepnutím se na ně přejde). */ problems?: BlockingIssue[] }) {
   useEffect(() => {
     if (count === 0) return;
     const warn = (e: BeforeUnloadEvent) => {
@@ -560,7 +609,14 @@ export function UnsavedBar({ count, disabled, onSave, onDiscard, problems = [] }
       {problems.length > 0 && (
         <ul className="w-full text-sm text-danger" role="alert">
           {problems.map((p, i) => (
-            <li key={i}>{p}</li>
+            <li key={i} className="flex flex-wrap items-center gap-1">
+              {p.keys.map((k) => (
+                <button key={k} type="button" className="underline" onClick={() => jumpToSetting(k)}>
+                  {t(labelKey(k))}
+                </button>
+              ))}
+              {p.keys.length > 0 && ':'} {p.text}
+            </li>
           ))}
         </ul>
       )}
@@ -572,9 +628,13 @@ export function UnsavedBar({ count, disabled, onSave, onDiscard, problems = [] }
   );
 }
 
-/** Chyby, které brání uložení změněných klíčů (chyby jiných, nezměněných hodnot ukládání neblokují), jako čitelné texty. */
-export function blockingIssues(issues: ValidationIssue[], changedKeys: string[]): string[] {
-  return issues
-    .filter((i) => i.keys.length === 0 || i.keys.some((k) => changedKeys.includes(k)))
-    .map((i) => `${i.keys.map((k) => t(labelKey(k))).join(', ')}${i.keys.length ? ': ' : ''}${t(i.messageKey, i.params)}`);
+/** Chyba, která brání uložení: její text a nastavení, kterých se týká. */
+export interface BlockingIssue {
+  keys: string[];
+  text: string;
+}
+
+/** Chyby, které brání uložení změněných klíčů (chyby jiných, nezměněných hodnot ukládání neblokují). */
+export function blockingIssues(issues: ValidationIssue[], changedKeys: string[]): BlockingIssue[] {
+  return issues.filter((i) => i.keys.length === 0 || i.keys.some((k) => changedKeys.includes(k))).map((i) => ({ keys: i.keys, text: t(i.messageKey, i.params) }));
 }

@@ -1,5 +1,6 @@
 import type { SettingsRegistry } from './registry.js';
 import { panelGroupOf } from './sections.js';
+import { t } from '../i18n/cs.js';
 
 /**
  * Prokliky z nápovědy nastavení: kam se má dát jedním klepnutím přejít. Cíl je buď jiné nastavení (jeho klíč),
@@ -105,7 +106,62 @@ export const LINK_PAGES: Readonly<Record<string, string>> = {
   '/admin/email': 'admin.email',
   '/admin/tajne-udaje': 'admin.secrets',
   '/statistiky': 'nav.stats',
+  '/admin/role': 'admin.roles',
+  '/admin/udrzba': 'admin.maintenance',
+  '/nastaveni': 'nav.personalSettings',
 };
+
+/**
+ * Nastavení, která se pohodlně upravují na vlastní stránce (zaškrtávátka, šipky, nahrání obrázku) a ve formuláři jsou jen
+ * jako technický text (klíče oddělené čárkou, interní identifikátor). Formulář u nich místo pole ukáže odkaz na tu stránku;
+ * ruční úprava zůstává dostupná po rozbalení.
+ */
+export const SETTING_EDITED_AT: Readonly<Record<string, string>> = {
+  'templates.order': '/admin/sablony',
+  'stats.yearFieldsWeb': '/admin/rocni-statistika',
+  'stats.yearFieldsEmail': '/admin/rocni-statistika',
+  'stats.yearFieldsApi': '/admin/rocni-statistika',
+  'integrations.discordEvents': '/admin/napojeni',
+  'integrations.discord2Events': '/admin/napojeni',
+  'integrations.discord3Events': '/admin/napojeni',
+  'integrations.discord4Events': '/admin/napojeni',
+  'integrations.mqttEvents': '/admin/napojeni',
+  'branding.logoAssetId': '/admin/logo',
+  'branding.logoDarkAssetId': '/admin/logo',
+  'branding.loginBgAssetId': '/admin/logo',
+};
+
+/** Kus textu: obyčejný text, nebo zmínka o stránce aplikace, ze které se má stát odkaz. */
+export type TextPart = string | { to: string; text: string };
+
+/**
+ * Najde v textu zmínky o stránkách aplikace („Správa → Tajné údaje“, „v osobním nastavení“) a vrátí text rozdělený na části,
+ * aby z nich šel udělat odkaz. Texty zůstávají v překladech beze značek; rozpoznává se podle názvů stránek z `LINK_PAGES`.
+ */
+export function autoLinkParts(text: string): TextPart[] {
+  const targets: { phrase: string; to: string }[] = [];
+  for (const [path, key] of Object.entries(LINK_PAGES)) if (path.startsWith('/admin')) targets.push({ phrase: `${t('nav.admin')} → ${t(key)}`, to: path });
+  // delší názvy napřed, aby „Správa → Roční statistika“ nevyhrála kratší shoda
+  targets.sort((a, b) => b.phrase.length - a.phrase.length);
+  const personal = /[Oo]sobní(?:m|ho)? nastavení/;
+  const out: TextPart[] = [];
+  let rest = text;
+  while (rest) {
+    let best: { at: number; len: number; to: string } | null = null;
+    for (const x of targets) {
+      const at = rest.indexOf(x.phrase);
+      if (at >= 0 && (!best || at < best.at)) best = { at, len: x.phrase.length, to: x.to };
+    }
+    const m = personal.exec(rest);
+    if (m && (!best || m.index < best.at)) best = { at: m.index, len: m[0].length, to: '/nastaveni' };
+    if (!best) break;
+    if (best.at > 0) out.push(rest.slice(0, best.at));
+    out.push({ to: best.to, text: rest.slice(best.at, best.at + best.len) });
+    rest = rest.slice(best.at + best.len);
+  }
+  if (rest) out.push(rest);
+  return out;
+}
 
 /** Je cíl prokliku stránka (ne nastavení)? */
 export const isPageLink = (target: string): boolean => target.startsWith('/');

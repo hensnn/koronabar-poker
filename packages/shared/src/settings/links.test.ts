@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDefaultRegistry, helpKey, isPageLink, labelKey, LINK_PAGES, SETTING_LINKS, settingLinks, t } from '../index.js';
+import { autoLinkParts, createDefaultRegistry, helpKey, isPageLink, labelKey, LINK_PAGES, SETTING_EDITED_AT, SETTING_LINKS, settingLinks, t } from '../index.js';
 
 const reg = createDefaultRegistry();
 
@@ -52,5 +52,40 @@ describe('prokliky v nastavení', () => {
 
   it('názvy cílových nastavení existují (proklik má co ukázat)', () => {
     for (const targets of Object.values(SETTING_LINKS)) for (const target of targets) if (!isPageLink(target)) expect(t(labelKey(target)), target).not.toBe(labelKey(target));
+  });
+});
+
+describe('nastavení upravovaná na vlastní stránce', () => {
+  it('jsou to textová pole a stránka, kam odkazují, existuje', () => {
+    for (const [key, page] of Object.entries(SETTING_EDITED_AT)) {
+      expect(reg.get(key)?.type, key).toBe('string');
+      expect(page in LINK_PAGES, `${key} -> ${page}`).toBe(true);
+    }
+  });
+});
+
+describe('názvy nastavení', () => {
+  it('žádná dvě nastavení se nejmenují stejně (hledání a prokliky by je nerozlišily)', () => {
+    const byLabel = new Map<string, string[]>();
+    for (const d of reg.all()) byLabel.set(t(labelKey(d.key)), [...(byLabel.get(t(labelKey(d.key))) ?? []), d.key]);
+    expect([...byLabel].filter(([, keys]) => keys.length > 1)).toEqual([]);
+  });
+});
+
+describe('odkazy ve větách', () => {
+  it('zmínka o stránce Správy a o osobním nastavení se stane odkazem, zbytek textu zůstane', () => {
+    expect(autoLinkParts('Klíč nastavíš v Správa → Tajné údaje.')).toEqual(['Klíč nastavíš v ', { to: '/admin/tajne-udaje', text: 'Správa → Tajné údaje' }, '.']);
+    expect(autoLinkParts('Zkratky jdou nastavit v osobním nastavení. A dál.')).toEqual(['Zkratky jdou nastavit v ', { to: '/nastaveni', text: 'osobním nastavení' }, '. A dál.']);
+    expect(autoLinkParts('Nahrává se ve Správa → Logo aplikace; změní se ve Správa → Role.')).toEqual([
+      'Nahrává se ve ',
+      { to: '/admin/logo', text: 'Správa → Logo aplikace' },
+      '; změní se ve ',
+      { to: '/admin/role', text: 'Správa → Role' },
+      '.',
+    ]);
+  });
+  it('text bez zmínky zůstane vcelku', () => {
+    expect(autoLinkParts('Obyčejná věta.')).toEqual(['Obyčejná věta.']);
+    expect(autoLinkParts('')).toEqual([]);
   });
 });

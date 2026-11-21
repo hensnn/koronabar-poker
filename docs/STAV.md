@@ -976,3 +976,13 @@ Nová stránka Správa → Zprávy členům: příjemci podle rolí, přihláše
   5. **Rozmístění sedadel pro 7 až 10 hráčů:** po obvodu zaobleného obdélníku (hráči podél dlouhých stran), s ohledem na šířku sedadla, aby žádné nevyjelo mimo plochu.
   6. **Oznámení výherce** do řádku pod stolem („Další handa začne za…“), ne přes střed.
   7. **Zkoušení bez botů:** vývojová stránka se stolem naplněným vymyšleným stavem (9 hráčů, sázky, šance, bubliny) a test, který pro 2 až 10 hráčů a několik velikostí telefonu spočítá, že se nic nepřekrývá s chráněnou zónou.
+
+### Nastavení: zapracované návrhy vylepšení (21. 11. 2026)
+Majitel schválil šest návrhů z prověrky nastavení; všechny jsou hotové.
+1. **Technická pole:** 12 nastavení, která se pohodlně upravují jinde (pořadí šablon, údaje roční statistiky, události pro Discord a MQTT, identifikátory log), ukazuje ve Správě místo textového pole odkaz „Nastavuje se pohodlněji tady“; ruční úprava zůstává pod „Upravit ručně“ (`SETTING_EDITED_AT`).
+2. **Schované závislé volby:** u vypnutého přepínače je řádek „Po zapnutí se ukáže dalších voleb: N“ (u výběru „Podle zvolené možnosti…“).
+3. **Značka prokliku:** tlačítko nápovědy má u nastavení s prokliky šipku („? →“).
+4. **Rebuy:** nastavení pro cash se jmenuje „Rebuy u cash stolu“; test hlídá, že žádná dvě nastavení nemají stejný název.
+5. **Lišta neuložených změn:** názvy nastavení u chyb jsou klikací a přenesou na dané nastavení.
+6. **Odkazy ve větách:** zmínky „Správa → …“ a „v osobním nastavení“ se samy stávají odkazy v hláškách (`Notice`), v nápovědě nastavení, v návodu a u zvuků (`AutoLink`, `autoLinkParts`). Na Správu se odkazuje jen správci.
+- Testy: `packages/shared/src/settings/links.test.ts`, `apps/web/src/settings/links.test.ts`. Ověřeno v Globálním nastavení.

@@ -1,3 +1,4 @@
+import { AutoLink } from './auto-link';
 import { t } from '@kb/shared';
 import { saveUserSetting, useSettings } from './settings';
 import { createPortal } from 'react-dom';
@@ -220,7 +221,8 @@ export function Notice({ kind = 'info', children }: { kind?: 'info' | 'error' | 
   const cls = kind === 'error' ? 'border-danger text-danger' : kind === 'success' ? 'border-success text-success' : kind === 'warning' ? 'border-warning text-text' : 'border-line text-text';
   return (
     <p role={kind === 'error' ? 'alert' : 'status'} className={`rounded-md border bg-surface px-3 py-2 ${cls}`}>
-      {children}
+      {/* Hláška, která jmenuje jinou stránku („Správa → Role“, „v osobním nastavení“), na ni rovnou odkazuje. */}
+      {typeof children === 'string' ? <AutoLink text={children} /> : children}
     </p>
   );
 }

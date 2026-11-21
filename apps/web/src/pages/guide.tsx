@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { t } from '@kb/shared';
 import { searchGuide } from './guide-data';
 import { Fold } from '../ui';
+import { AutoLink } from '../auto-link';
 
 // Celé názvy tříd, aby je Tailwind našel; barvy jsou jen tokeny motivu.
 const TONES = ['border-l-success', 'border-l-info', 'border-l-warning', 'border-l-accent'] as const;
@@ -28,7 +29,7 @@ export function Guide() {
           <ul className="flex flex-col px-5 pb-3 pt-1 gap-1.5">
             {shown.map((p, n) => (
               <li key={n} className="list-disc">
-                {p}
+                <AutoLink text={p} />
               </li>
             ))}
           </ul>
