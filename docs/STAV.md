@@ -958,3 +958,21 @@ Nová stránka Správa → Zprávy členům: příjemci podle rolí, přihláše
 - **Mimo formulář nastavení** dostaly odkaz: poznámka v Globálním nastavení (Šablony), varování u hlasu Google (Tajné údaje), poznámka u pořadí panelů (Osobní nastavení).
 - Testy: `packages/shared/src/settings/links.test.ts`, `apps/web/src/settings/links.test.ts`. Ověřeno v Globálním nastavení (proklik mezi oddíly i přes adresu).
 - Poznámka: `pnpm lint` hlásí jednu starší chybu v `apps/web/src/ui.tsx:409` (chybějící závislosti efektu), s touto změnou nesouvisí.
+
+### Stůl na telefonu: rozbor překrývání a návrh řešení (21. 11. 2026)
+- **Jak se zkoušelo:** zkušební PKO turnaj s 9 hráči (majitel a 8 botů), okno 375 × 812 (telefon na výšku), fáze: začátek handy, hromadné dorovnání, sedm all-inů, dokládání karet se šancemi, showdown.
+- **Co je vidět špatně:**
+  1. **Sázky zakrývají karty na stole i bank.** Na telefonu se sázka kreslí ve 40 až 50 % cesty od sedadla ke středu (`betPosition`), takže při 6 až 9 sázkách skončí všechny v malém prstenci přímo přes místo pro board a přes „Pot“. Hromádka žetonů s částkou je navíc velká a sázky se překrývají navzájem.
+  2. **Řádek pod sedadlem (bounty, šance na výhru) přetéká.** Při all-inu má každé sedadlo odznak bounty a proužek se šancí; nevejdou se, procenta se lámou na dva řádky, překrývají sousední sedadla a u krajních sedadel vyjedou mimo obrazovku.
+  3. **Bubliny akcí** („All-in 5000“, „Call 3940“) zakrývají sousední sedadla a u horních sedadel jsou oříznuté okrajem stolu.
+  4. **Krajní sedadla** (vlevo a vpravo uprostřed) jsou zčásti mimo plochu stolu.
+  5. **Oznámení výherce** zabere střed stolu pod kartami.
+  6. **Blindy** na začátku handy leží přes jmenovku hráče na malém a velkém blindu.
+- **Návrh řešení (samostatný úkol, zatím neprovedeno):**
+  1. **Chráněná zóna uprostřed:** karty na stole a bank nesmí nic zakrýt. Sázky se umístí na okraj této zóny směrem k sedadlu (výpočet, ne pevné procento).
+  2. **Úsporná sázka na telefonu:** jen malý štítek s částkou u sedadla, bez hromádky žetonů (ta zůstane na počítači); při více než zhruba pěti sázkách vždy.
+  3. **Jeden řádek pod jmenovkou:** šance na výhru jako tenký proužek přímo ve štítku se žetony (při all-inu je stejně 0), bounty jako malá značka u jména nebo jen v okně hráče.
+  4. **Akce bez bublin:** na telefonu se akce krátce ukáže přímo ve štítku sedadla místo plovoucí bubliny.
+  5. **Rozmístění sedadel pro 7 až 10 hráčů:** po obvodu zaobleného obdélníku (hráči podél dlouhých stran), s ohledem na šířku sedadla, aby žádné nevyjelo mimo plochu.
+  6. **Oznámení výherce** do řádku pod stolem („Další handa začne za…“), ne přes střed.
+  7. **Zkoušení bez botů:** vývojová stránka se stolem naplněným vymyšleným stavem (9 hráčů, sázky, šance, bubliny) a test, který pro 2 až 10 hráčů a několik velikostí telefonu spočítá, že se nic nepřekrývá s chráněnou zónou.
