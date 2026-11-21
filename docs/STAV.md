@@ -931,3 +931,9 @@ Nová stránka Správa → Zprávy členům: příjemci podle rolí, přihláše
 - **Nově:** v turnaji s bounty má hráč ve hře, který zatím získal na bounty nejvíc, u jména ikonu podběráku (vlastní kreslená ikona, barva podle jmenovky, přílet stejný jako u koruny). Při shodě na prvním místě, nebo dokud nikdo nic nezískal, ji nemá nikdo.
 - Osobní nastavení `ui.bountyHunterNet` (výchozí zapnuto), stejné jako u koruny chipleadera.
 - `bounty-hunter.ts` + test, `TableScreen.tsx` (`NetIcon`), styl `.tk-hunter`. Ověřeno ve zkušebním PKO turnaji s boty.
+
+### 7-2 bonus jen u cash game (21. 11. 2026)
+- **Z praxe:** 7-2 bonus se nabízel i v nastavení turnaje, přestože se v turnaji nikdy nevyplácí (hráči si ho platí mezi sebou z žetonů, které jsou u cash stolu měnou; turnajové žetony měna nejsou).
+- **Nově:** tři parametry `special.sevenTwo*` mají `appliesTo: 'cash'`, takže se ve formuláři turnaje (založení, úprava, šablony turnajů) nenabízejí; u cash stolu zůstávají. Turnajový stůl už 7-2 bonus neuvádí ani mezi štítky ve widgetu O hře (dřív ho uváděl, i když neplatil).
+- Podle zavedeného pravidla pro herní parametry se 7-2 bonus přestal nabízet i v globálním nastavení (hodnota se u her stejně bere ze šablony).
+- Ověřeno: okno Založit turnaj skupinu Sedm-dva bonus neukazuje, okno Založit stůl ano.

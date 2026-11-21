@@ -642,7 +642,7 @@ export class TableActor {
         oddsStyle: String(s['odds.style']) as 'number' | 'bar' | 'both',
         runIt: s['special.runItTwice'] ? num(s, 'special.runItTimes') : 0,
         bombPotEvery: s['special.bombPot'] ? num(s, 'special.bombPotEveryHands') : 0,
-        sevenTwoBb: s['special.sevenTwoBonus'] ? num(s, 'special.sevenTwoAmountBb') : 0,
+        sevenTwoBb: !this.opt.tournament && s['special.sevenTwoBonus'] ? num(s, 'special.sevenTwoAmountBb') : 0,
         ...(!this.opt.tournament && s['rake.enabled'] && num(s, 'rake.percent') > 0 ? { rake: { percent: num(s, 'rake.percent'), capChips: num(s, 'rake.cap') * this.rate(), noFlopNoDrop: !!s['rake.noFlopNoDrop'] } } : {}),
         ...(!this.opt.tournament && (s['jackpot.royalFlushEnabled'] || s['jackpot.badBeatEnabled'] || s['jackpot.highHandEnabled']) ? { jackpot: this.opt.cash.fundBalance(String(s['rake.jackpotFundId'] || 'jackpot')) } : {}),
       },
