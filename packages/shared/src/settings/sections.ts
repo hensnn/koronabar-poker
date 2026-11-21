@@ -39,7 +39,7 @@ export const SUBGROUP_RULES: Record<string, Rule[]> = {
     ['ui.chat', /^ui.chat(List|TablesWithChannels|HideEmpty)$/],
     ['ui.scale', /^ui\.scaleLock/],
     ['ui.layout', /^ui\.(tablePanel|sizePerDisplay|sizeProfiles|tableLayout|foldState|statsSeason|statsCompare|statsKind|adminLast|tableSide|noteWindow|tableArea|tableFitWindow|tableHeightPercent|tableChat|compactHeader)/],
-    ['ui.show', /^(ui\.(showPlayerNotes|showSymbol|showChipLabel|rotateToMe|hideMyCards|chipLeaderCrown|winImpact|betChips|tableWaitInfo|tournamentWaitBanner|tableNotices|timeoutNotice|showSystem|showPlayers|showInBb)|chat\.show)/],
+    ['ui.show', /^(ui\.(showPlayerNotes|showSymbol|showChipLabel|rotateToMe|hideMyCards|chipLeaderCrown|playerCardSeconds|winImpact|betChips|tableWaitInfo|tournamentWaitBanner|tableNotices|timeoutNotice|showSystem|showPlayers|showInBb)|chat\.show)/],
     ['ui.showdown', /^ui\.(showdown|runItResponse)/],
     ['ui.actions', /^ui\.(auto|quickBets|plan)/],
     ['ui.animations', /^ui\.(dealAnimation|dealCardMs|eventAnimations|warnSeconds|warnFinalSeconds)$/],

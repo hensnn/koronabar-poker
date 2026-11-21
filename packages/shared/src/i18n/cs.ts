@@ -866,6 +866,8 @@ export const cs: Record<string, string> = {
   'table.sitOutToggle': 'Sit out',
   'table.sitOutHelp': 'V sit outu ti stůl nerozdává (u cash game neplatíš blindy). Po vypršení času několikrát za sebou tě stůl do sit outu přepne sám.',
   'table.hotkeysHint': 'Klávesy: {fold} Fold, {call} Check/Call, {bet} Bet, {raise} Raise, {allIn} All-in, ↑/↓ výška sázky po malém blindu, ←/→ jemně.',
+  'settings.ui.playerCardSeconds.label': 'Okno s informacemi o hráči: zavřít po',
+  'settings.ui.playerCardSeconds.help': 'Okno s informacemi o hráči se u stolu otevře najetím myší na jeho jméno (na telefonu klepnutím na jméno) a po této době se samo zavře. 0 = nezavírat samo.',
   'settings.ui.chipLeaderCrown.label': 'Koruna chipleadera',
   'settings.ui.chipLeaderCrown.help': 'V turnaji (od tří hráčů) má hráč s nejvíc žetony u jména malou korunu; když se chipleaderem stane někdo jiný, koruna se u něj krátce zvýrazní.',
   'table.chipLeader': 'Chipleader turnaje',

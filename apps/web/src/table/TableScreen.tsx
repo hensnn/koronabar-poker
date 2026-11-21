@@ -238,6 +238,17 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
   const centerRef = useRef<HTMLDivElement>(null);
   const choiceTop = useDialogTop(roomRef, centerRef, choiceRef);
   const [pinnedSeat, setPinnedSeat] = useState<number | null>(null);
+  // Karta hráče se po chvíli sama zavře (osobní nastavení, 0 = nezavírat); znovu se otevře novým najetím na jmenovku.
+  const cardSeconds = Number(useSettings().values['ui.playerCardSeconds']) || 0;
+  const cardSeat = hoverSeat ?? pinnedSeat;
+  useEffect(() => {
+    if (cardSeat === null || cardSeconds <= 0) return;
+    const id = window.setTimeout(() => {
+      setHoverSeat(null);
+      setPinnedSeat(null);
+    }, cardSeconds * 1000);
+    return () => window.clearTimeout(id);
+  }, [cardSeat, cardSeconds]);
   useEffect(() => {
     if (pinnedSeat === null) return;
     const away = (e: PointerEvent) => {
@@ -435,9 +446,10 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
                       }
                     : undefined
                 }
-                onClick={seat ? () => setPinnedSeat((p) => (p === n ? null : n)) : undefined} onMouseEnter={seat ? () => setHoverSeat(n) : undefined} onMouseLeave={seat ? () => setHoverSeat((h) => (h === n ? null : h)) : undefined} onFocus={seat ? () => setHoverSeat(n) : undefined} onBlur={seat ? () => setHoverSeat((h) => (h === n ? null : h)) : undefined} style={{ left: `${pos.left}%`, top: `${pos.top}%`, zIndex: seat && (actionBubbles[n] || soundBubbles[seat.playerId] || seat.reveal || seat.exposed) ? 5 : undefined }}>
+                // Karta hráče se otevírá jen ze jmenovky (najetí myší, klepnutí), ne z karet ani ze žetonů; z klávesnice při zaměření sedadla.
+                onFocus={seat ? (e) => e.target === e.currentTarget && e.currentTarget.matches(':focus-visible') && setHoverSeat(n) : undefined} onBlur={seat ? () => setHoverSeat((h) => (h === n ? null : h)) : undefined} style={{ left: `${pos.left}%`, top: `${pos.top}%`, zIndex: seat && (actionBubbles[n] || soundBubbles[seat.playerId] || seat.reveal || seat.exposed) ? 5 : undefined }}>
                 {seat ? (
-                  <Seat seat={seat} view={view} chipLeader={seat.playerId === leaderId} mine={seat.playerId === userId} offset={clockOffset} inBb={inBb} oddsPct={mainOdds?.entries.find((e) => e.seat === seat.seat)} sound={soundBubbles[seat.playerId]} action={actionBubbles[seat.seat]} deal={deal} dealFrom={view.buttonSeat !== null ? seatPosition(view.buttonSeat, viewerSeat, info.seatCount) : undefined} dealTo={pos} bubbleSide={pos.top > 62 ? (pos.left < 50 ? 'left' : 'right') : undefined} onShowCard={seat.playerId === userId && showBar ? (i) => void run(table.show(tableId, i)) : undefined} />
+                  <Seat seat={seat} view={view} chipLeader={seat.playerId === leaderId} mine={seat.playerId === userId} offset={clockOffset} inBb={inBb} oddsPct={mainOdds?.entries.find((e) => e.seat === seat.seat)} sound={soundBubbles[seat.playerId]} action={actionBubbles[seat.seat]} deal={deal} dealFrom={view.buttonSeat !== null ? seatPosition(view.buttonSeat, viewerSeat, info.seatCount) : undefined} dealTo={pos} bubbleSide={pos.top > 62 ? (pos.left < 50 ? 'left' : 'right') : undefined} onNameHover={(on) => setHoverSeat((h) => (on ? n : h === n ? null : h))} onNameClick={() => setPinnedSeat((p) => (p === n ? null : n))} onShowCard={seat.playerId === userId && showBar ? (i) => void run(table.show(tableId, i)) : undefined} />
                 ) : info.tournament ? null : (
                   <button className="tk-seat-empty" disabled={seated} onClick={() => setDialog({ kind: 'join', seat: n })}>
                     {t('table.sit')}
@@ -669,6 +681,8 @@ const BUBBLE_TONE: Record<Bubble['kind'], string> = {
 /** Sedadlo jako na předloze: karty, pod nimi jméno a stack jako text na plátně, dealer button vedle karet. */
 function Seat({
   seat,
+  onNameHover,
+  onNameClick,
   view,
   mine,
   offset,
@@ -688,6 +702,9 @@ function Seat({
   chipLeader?: boolean;
   /** Klepnutí na vlastní kartu ji ukáže (jen když je ukázání karet právě možné). */
   onShowCard?: (i: 0 | 1) => void;
+  /** Myš najela na jmenovku hráče nebo z ní odjela, resp. na jmenovku někdo klepl: otevírá a připíná kartu hráče. */
+  onNameHover?: (on: boolean) => void;
+  onNameClick?: () => void;
   view: TableView;
   mine: boolean;
   offset: number;
@@ -807,7 +824,7 @@ function Seat({
           </span>
         )}
       </div>
-      <div className="tk-seat-name" title={out ? (seat.status === 'sittingOut' ? t('table.sittingOut') : t('table.sitOutPending')) : undefined}>
+      <div className="tk-seat-name" onMouseEnter={onNameHover ? () => onNameHover(true) : undefined} onMouseLeave={onNameHover ? () => onNameHover(false) : undefined} onClick={onNameClick} title={out ? (seat.status === 'sittingOut' ? t('table.sittingOut') : t('table.sitOutPending')) : undefined}>
         {out && <span aria-hidden="true">⏸</span>}
         {showRank && <RankBadge userId={seat.playerId} />}
         {chipLeader && (
