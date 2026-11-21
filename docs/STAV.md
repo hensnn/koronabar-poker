@@ -1031,3 +1031,8 @@ Provedení návrhu z rozboru výše; majitel výslovně požadoval, aby se vzhle
 - **ℹ️ / widget O hře** má už jen informace a akce (Sit out, Nový hráč, Dokoupit, Odejít…) a tlačítko, které okno s nastavením otevře.
 - **☰ na telefonu** má popisky a tři skupiny (Hra, Zobrazení, Další) místo dvanácti tlačítek jen s ikonou; přepínač Vibrace a Pořadí widgetů se přestěhovaly do okna s nastavením.
 - Testy: `topics.test.ts` (rychlé přepínače existují a na daném zařízení dávají smysl). Ověřeno na telefonu 375 × 812 i na počítači: otevření okna z lišty, z ☰ i z O hře, přepnutí hodnoty a její uložení.
+
+### Hledání chyb: první část (21. 11. 2026, nedokončeno)
+- **Celá sada testů z kořene projektu po dnešních změnách:** 192 souborů, 1647 testů prošlo, 1 přeskočený.
+- **Nový trvalý test `packages/game-core/src/pot-exact.test.ts`:** nezávislý přepočet rozdělení banku. Z vkladů, složení a karet se znovu spočítají vedlejší banky a vítězové (vlastním vyhodnocením kombinací, bez herní knihovny) a porovnají se s tím, co stůl připsal. Přesně sedí no-limit, pot-limit, fixed-limit, povinný straddle, stejné blindy, ante a run it twice i třikrát (stovky hand na variantu, včetně hand s více vedlejšími banky a děleným bankem); u big blind ante a bomb potu se ověřuje, že co se vložilo, to se vyplatilo. Žádná chyba nenalezena.
+- **Zbývá (práce přerušena limitem):** nezávislá revize dnešních změn kódu (spuštěna, ale zastavena před dokončením), porovnání průběhu her mezi ranní a současnou verzí, simulace turnajů (výplaty, bounty, účetní kniha), procházení stránek a menu na počítači i telefonu, hry s boty s kontrolou účetní knihy.
