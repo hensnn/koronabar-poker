@@ -15,6 +15,10 @@ export interface PlanState {
   tableId: string;
   handId: string | null;
   callAmount: number;
+  /** Ulice, na které plán platí (u plánu pro rozehranou handu); „Call“ nikdy nepřechází na další ulici. */
+  street?: string | null;
+  /** Handa, během které byl zvolen plán „pro příští handu“ (null = mezi handami): platí jen pro handu hned po ní. */
+  fromHand?: string | null;
 }
 
 let state: PlanState | null = null;
@@ -34,12 +38,13 @@ const mySeat = (view: TableView) => view.seats.find((s) => s.seat === view.viewe
 
 /**
  * Kolik by hráč teď musel dorovnat (nejvyšší sázka u stolu minus jeho vlastní); mimo tah to engine neposílá.
- * Před flopem se dorovnává aspoň celý big blind, i když ho někdo zaplatil jen zčásti (krátký all-in), stejně jako v enginu.
+ * Počítá se jen ze sázek, které na stole opravdu leží. Big blind z nastavení stolu se sem nesmí míchat: v turnaji se
+ * uprostřed handy může zvýšit level a hodnota by pak neodpovídala rozehrané handě (plán „Call“ by vznikl i tam, kde není
+ * co dorovnat). Vzácný krátký all-in na big blindu proto vyjde o něco níž; plán se pak na tahu jen zruší.
  */
 export function currentCallAmount(view: TableView): number {
   const mine = mySeat(view)?.bet ?? 0;
-  const floor = view.street === 'PREFLOP' ? view.info.bigBlind : 0;
-  const top = view.seats.reduce((m, s) => Math.max(m, s.bet), floor);
+  const top = view.seats.reduce((m, s) => Math.max(m, s.bet), 0);
   return Math.max(0, top - mine);
 }
 
@@ -76,8 +81,8 @@ export function planCallAmount(view: TableView): number {
   return Math.min(currentCallAmount(view), mySeat(view)?.stack ?? 0);
 }
 
-export function setPlan(next: Plan | null, ctx: { tableId: string; handId: string | null; callAmount?: number }): void {
-  state = next ? { plan: next, tableId: ctx.tableId, handId: ctx.handId, callAmount: ctx.callAmount ?? 0 } : null;
+export function setPlan(next: Plan | null, ctx: { tableId: string; handId: string | null; callAmount?: number; street?: string | null; fromHand?: string | null }): void {
+  state = next ? { plan: next, tableId: ctx.tableId, handId: ctx.handId, callAmount: ctx.callAmount ?? 0, street: ctx.street ?? null, fromHand: ctx.fromHand ?? null } : null;
   notify();
 }
 
@@ -120,9 +125,15 @@ export function stepPlan(s: PlanState, view: TableView, tableId: string): { kind
   if (s.tableId !== tableId) return { kind: 'drop' };
   if (s.handId === null) {
     const target = planTarget(view);
-    return target === null ? { kind: 'keep' } : { kind: 'bind', handId: target };
+    if (target !== null) return { kind: 'bind', handId: target };
+    // Plán „pro příští handu“ platí jen pro handu hned po té, ve které vznikl. Když se rozdá další handa a já v ní nehraju
+    // (sit out, bez žetonů), plán končí; jinak by o mnoho hand později nečekaně složil nebo šel all-in.
+    const otherHandRunning = view.handId !== null && view.winners === null && view.handId !== (s.fromHand ?? null);
+    return otherHandRunning ? { kind: 'drop' } : { kind: 'keep' };
   }
   if (view.handId !== s.handId) return { kind: 'drop' };
+  // „Call“ platí jen pro sázku na ulici, kde ho hráč zvolil: na další ulici by dorovnal sázku, kterou nikdy neviděl.
+  if (s.plan === 'call' && s.street && view.street !== s.street) return { kind: 'drop' };
   // V téhle handě už hráč na tah nepřijde (složil mu čas, je all-in, dokládají se karty): plán se neprovede a nesmí vypadat jako plán na příští handu.
   if (!view.legal && planTarget(view) === null) return { kind: 'drop' };
   // Navýšení nad plánovaný call plán zruší hned (ne až na tahu), aby tlačítko neukazovalo částku, která už neplatí.
@@ -143,12 +154,14 @@ export function usePlanExecutor(view: TableView | undefined, tableId: string): v
     const step = stepPlan(s, view, tableId);
     if (step.kind === 'keep') return;
     if (step.kind === 'bind') {
-      setPlan(s.plan, { tableId, handId: step.handId, callAmount: s.callAmount });
+      setPlan(s.plan, { tableId, handId: step.handId, callAmount: s.callAmount, street: view.street });
       return;
     }
     setPlan(null, { tableId, handId: null });
     if (step.kind === 'act' && step.action) void table.act(tableId, step.action, view.handId);
   }, [view, s, tableId]);
+  // Odchod ze stránky stolu plán ruší: po návratu (třeba za hodinu) nesmí nic provést.
+  useEffect(() => () => setPlan(null, { tableId, handId: null }), [tableId]);
 }
 
 /** Údaje o turnaji, podle kterých se rozhoduje, které automatické odpovědi se nabízejí. */

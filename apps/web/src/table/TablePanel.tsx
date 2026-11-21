@@ -172,7 +172,7 @@ export function PlanBar({ view, tableId, inBb, onStraddle }: { view: TableView; 
           key={p}
           className={`tk-act tk-plan-btn px-1 ${tone} h-13 min-w-0 flex-1 text-xs font-semibold leading-tight ${plan === p ? 'ring-2 ring-text ring-offset-2 ring-offset-surface' : 'opacity-50'} ${offered.includes(p) || plan === p ? '' : 'invisible'}`}
           aria-pressed={plan === p}
-          onClick={() => setPlan(plan === p ? null : p, { tableId, handId: target, callAmount: currentCallAmount(view) })}
+          onClick={() => setPlan(plan === p ? null : p, { tableId, handId: target, callAmount: currentCallAmount(view), street: target === null ? null : view.street, fromHand: target === null ? view.handId : null })}
         >
           {t(`table.plan.${p}`)}
           {/* Call ukazuje, kolik se teď dorovná (stejně jako akční tlačítko); po navýšení se plán zruší */}

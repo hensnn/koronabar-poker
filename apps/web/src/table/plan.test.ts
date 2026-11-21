@@ -83,9 +83,37 @@ describe('nabídka plánovaných tahů: jen to, co půjde provést', () => {
     expect(offeredPlans(pre(10))).toEqual(['fold', 'call', 'allIn']);
     expect(offeredPlans(pre(0))).toEqual(['fold', 'call', 'allIn']);
   });
-  it('před flopem se dorovnává celý big blind, i když ho soupeř zaplatil jen zčásti (krátký all-in)', () => {
-    const v = viewOf({ street: 'PREFLOP', seats: [seat(0, 0), seat(1, 15, { status: 'allIn', stack: 0 }), seat(2, 0)] as never });
-    expect(currentCallAmount(v)).toBe(20);
+  // Found by review: the table view carries the big blind of the CURRENT tournament level, which can rise in the middle of a
+  // hand. Mixing it into the amount to call made a "Call" plan appear where nothing was owed, and it then fired on the flop.
+  it('zvýšení levelu uprostřed handy nic nemění: počítají se jen sázky na stole, ne big blind z nastavení', () => {
+    const limped = viewOf({ street: 'PREFLOP', info: { bigBlind: 200, bettingLimit: 'noLimit' } as never, seats: [seat(0, 100), seat(1, 100), seat(2, 100)] as never });
+    expect(currentCallAmount(limped)).toBe(0);
+    expect(offeredPlans(limped)).toEqual(['fold', 'checkFold', 'check', 'allIn']);
+  });
+  it('„Call“ nepřechází na další ulici: sázku na flopu, kterou hráč neviděl, nedorovná', () => {
+    const pre = state({ plan: 'call', callAmount: 100, street: 'PREFLOP' });
+    const flopBet = viewOf({ street: 'FLOP', seats: [seat(0, 0), seat(1, 60)] as never, legal: legal({ callAmount: 60 }) });
+    expect(stepPlan(pre, flopBet, 't1')).toEqual({ kind: 'drop' });
+    // na stejné ulici dál platí
+    expect(stepPlan(state({ plan: 'call', callAmount: 40, street: 'FLOP' }), viewOf({ legal: legal({ callAmount: 40 }) }), 't1')).toEqual({ kind: 'act', action: { type: 'call' } });
+    // ostatní plány ulici neřeší
+    expect(stepPlan(state({ plan: 'checkFold', street: 'PREFLOP' }), viewOf({ legal: legal({ canCheck: true }) }), 't1')).toEqual({ kind: 'act', action: { type: 'check' } });
+  });
+  it('plán „pro příští handu“ platí jen pro handu hned potom: když v ní nehraju, končí', () => {
+    const folded = [seat(0, 0, { status: 'folded' }), seat(1, 60)];
+    const out = [seat(0, 0, { status: 'sittingOut' }), seat(1, 60)];
+    const s = state({ plan: 'allIn', handId: null, fromHand: 'h1' });
+    // handa, ve které plán vznikl, ještě běží (složil jsem): čeká se
+    expect(stepPlan(s, viewOf({ handId: 'h1', seats: folded as never }), 't1')).toEqual({ kind: 'keep' });
+    // mezi handami: čeká se
+    expect(stepPlan(s, viewOf({ handId: 'h1', winners: [] as never }), 't1')).toEqual({ kind: 'keep' });
+    expect(stepPlan(s, viewOf({ handId: null }), 't1')).toEqual({ kind: 'keep' });
+    // další handa, hraju: plán se k ní připne
+    expect(stepPlan(s, viewOf({ handId: 'h2' }), 't1')).toEqual({ kind: 'bind', handId: 'h2' });
+    // další handa, ale nehraju (sit out): plán končí a o deset hand později už nic neprovede
+    expect(stepPlan(s, viewOf({ handId: 'h2', seats: out as never }), 't1')).toEqual({ kind: 'drop' });
+    // plán zvolený mezi handami (bez výchozí handy) se chová stejně
+    expect(stepPlan(state({ plan: 'fold', handId: null, fromHand: null }), viewOf({ handId: 'h2', seats: out as never }), 't1')).toEqual({ kind: 'drop' });
   });
   it('Call ukazuje nejvýš všechny moje žetony', () => {
     expect(planCallAmount(viewOf({ seats: [seat(0, 20, { stack: 300 }), seat(1, 800)] as never }))).toBe(300);
@@ -118,7 +146,7 @@ describe('plán patří handě, ve které ještě přijdu na tah', () => {
     expect(planTarget(others(200))).toBe('h1');
   });
   it('plán zvolený po složení se k rozehrané handě nepřipne, připne se až k handě, ve které hraju', () => {
-    const s = state({ plan: 'fold', handId: null });
+    const s = state({ plan: 'fold', handId: null, fromHand: 'h1' });
     expect(stepPlan(s, viewOf({ seats: [seat(0, 20, { status: 'folded' }), seat(1, 60)] as never }), 't1')).toEqual({ kind: 'keep' });
     expect(stepPlan(s, viewOf({ handId: 'h2' }), 't1')).toEqual({ kind: 'bind', handId: 'h2' });
   });
