@@ -5,6 +5,7 @@ import { errorText, get, post } from '../api';
 import { onSocket } from '../net';
 import { DealPanel } from '../pages/deal';
 import { PostBountyDialog } from '../pages/bets';
+import { useFold } from '../fold-state';
 import { useSession } from '../session';
 import { deviceId } from '../settings';
 import { Button, Modal } from '../ui';
@@ -73,6 +74,25 @@ export function positionText(tour: TournamentInfo | null, userId: string | undef
   const alive = tour.standings.filter((p) => p.status === 'playing' || p.status === 'deciding').length;
   const paid = tour.payouts.length;
   return t('table.info.position', { place: mine.place, total: alive }) + (paid > 0 ? ' · ' + (alive > paid ? t('table.info.toMoney', { n: alive - paid }) : t('table.info.inMoney')) : '');
+}
+
+/** Popis bounty v kartě O hře: jde sbalit na samotný nadpis (šetří místo), volba se pamatuje v osobním nastavení. */
+function BountyFold({ line, bank }: { line: string; bank: string | null }) {
+  const [open, setOpen] = useFold('stul|o-hre-bounty', true);
+  return (
+    <details
+      className="text-xs"
+      open={open}
+      onToggle={(e) => {
+        const next = e.currentTarget.open;
+        if (next !== open) setOpen(next);
+      }}
+    >
+      <summary className="cursor-pointer text-muted">{t('table.info.bounty')}</summary>
+      <p>{line}</p>
+      {bank && <p className="text-muted">{bank}</p>}
+    </details>
+  );
 }
 
 /** Základní údaje o hře: místa, prize pool, hráči, placená místa, bounty a speciální varianty. */
@@ -153,13 +173,13 @@ export function InfoBody({ view, tour, tournamentId, inBb }: { view: TableView; 
           </>
         )}
       </dl>
-      {tour && (
+      {tour && !bountyLine && (
         <p className="text-xs">
           <span className="text-muted">{t('table.info.bounty')}: </span>
-          {bountyLine ?? t('table.info.bountyNone')}
-          {bountyLine && tour.bounty.bank > 0 && <span className="block text-muted">{t('table.info.bountyBank', { amount: money(tour.bounty.bank) })}</span>}
+          {t('table.info.bountyNone')}
         </p>
       )}
+      {tour && bountyLine && <BountyFold line={bountyLine} bank={tour.bounty.bank > 0 ? t('table.info.bountyBank', { amount: money(tour.bounty.bank) }) : null} />}
       {tags.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {tags.map((x) => (

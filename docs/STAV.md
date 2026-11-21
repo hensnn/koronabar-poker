@@ -887,3 +887,8 @@ Nová stránka Správa → Zprávy členům: příjemci podle rolí, přihláše
 - **Z praxe:** rámeček s plánovanou přestávkou ve widgetu Hodiny turnaje byl zbytečně dlouhý („☕ Přestávka za 12:34 (kolem 20:15), potrvá 10 min“).
 - **Nově:** „☕ Pauza za 12:34 (10 min)“, u levelů podle hand „☕ Pauza za 27 hand (10 min)“. Hrnek zůstal; odhad hodiny, kdy přestávka začne, a číslo levelu z textu vypadly. Zvýraznění rámečku (vyplněný, když přestávka přijde po právě hraném levelu) zůstává.
 - Texty `tournament.nextBreak.time` a `tournament.nextBreak.hands`, popis v `NAVOD-HRA.md`. Ověřeno u stolu běžícího zkušebního turnaje.
+
+### Widget O hře: popis bounty jde sbalit (21. 11. 2026)
+- **Z praxe:** popis bounty u turnajového stolu („PKO: 30 % buy-inu v hlavě, polovinu bereš hned“ a „V bounty: …“) zabíral ve widgetu O hře dva až tři řádky natrvalo.
+- **Nově:** je to rozbalovací položka **Bounty**, stejná jako Plánované tahy a Ukazování karet. Výchozí stav je rozbaleno, volba se pamatuje v osobním nastavení (`ui.foldState`, klíč `stul|o-hre-bounty`) zvlášť pro počítač a telefon. Turnaj bez bounty má dál jeden řádek „Bounty: Bez bounty“ (není co sbalit).
+- `InfoCard.tsx` (`BountyFold`). Ověřeno u stolu zkušebního PKO turnaje: sbalení drží i po znovunačtení stránky.
