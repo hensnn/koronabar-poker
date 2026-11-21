@@ -892,12 +892,16 @@ describe('widget Informace u turnaje: data odpovídají tomu, co se hrálo', { t
     const live = await s.server.tournaments.view(id, org);
     expect(live).toMatchObject({ buyIn: 70, fee: 5, startingStack: 777, players: 2, prizePool: 140 });
     expect(live.rebuy).toMatchObject({ enabled: true, cost: 40, chips: 333 });
+    const listedBefore = (await s.server.tournaments.lobby()).find((x) => x.id === id);
     // po uvolnění z paměti (archiv) musí být stejné: dřív se ukázaly výchozí hodnoty bez šablony
     s.server.tournaments.sweep(-1);
     const archived = await s.server.tournaments.view(id, org);
     expect(archived).toMatchObject({ buyIn: 70, fee: 5, startingStack: 777, players: 2 });
     expect(archived.rebuy).toMatchObject({ enabled: true, cost: 40, chips: 333 });
     expect(archived.summary![0]).toMatchObject({ entryAmount: 75 });
+    // řádek v seznamu turnajů („Ukázat i skončené“) musí ukazovat totéž co detail, ne výchozí hodnoty bez šablony
+    expect(listedBefore).toMatchObject({ buyIn: 70, fee: 5, startingStack: 777, seats: 9 });
+    expect((await s.server.tournaments.lobby()).find((x) => x.id === id)).toMatchObject({ status: 'finished', buyIn: 70, fee: 5, startingStack: 777, seats: 9 });
     // ukončení: kdy, v jakém levelu a skutečné výplaty se jmény (dřív po skončení prázdné)
     for (const v of [live, archived]) {
       expect(v.finishedAt).not.toBeNull();

@@ -1047,7 +1047,9 @@ export class TournamentManager {
       .map((r) => {
         const live = this.tours.get(r.id);
         const state = (live?.state() ?? r.state) as TournamentState | null;
-        const s = live ? this.resolve(this.rows.get(r.id)!) : this.deps.settings.resolve([{ scope: 'table', values: (r.settings ?? {}) as Record<string, SettingValue> }]);
+        // Archived tournaments must resolve the same layers as the detail view (template + tournament), otherwise the list shows schema defaults.
+        const s = live ? this.resolve(this.rows.get(r.id)!) : this.resolveArchived(r);
+        const terms = this.entryTerms(state, s);
         return {
           id: r.id,
           name: r.name,
@@ -1057,8 +1059,8 @@ export class TournamentManager {
           players: state?.players.length ?? 0,
           alive: state?.players.filter((p) => p.status === 'playing' || p.status === 'deciding').length ?? 0,
           seats: Number(s['table.seats']),
-          buyIn: Number(s['tournament.buyIn']),
-          fee: Number(s['tournament.fee']),
+          buyIn: terms.buyIn,
+          fee: terms.fee,
           startingStack: Number(s['tournament.startingStack']),
           live: !!s['tournament.live'],
           startAt: this.rows.get(r.id)?.sched?.startAt ?? null,

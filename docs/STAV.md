@@ -877,3 +877,8 @@ Nová stránka Správa → Zprávy členům: příjemci podle rolí, přihláše
 - **Co simulace nenašla, ale stojí za zmínku:** u potu menšího než počet běhů připadne celý zbytek prvnímu běhu (běžné pravidlo „liché žetony prvnímu boardu“), takže vítěz druhého běhu z takového potu nedostane nic. Nechal jsem to tak, jde nejvýš o žeton.
 - Testy: `deep-regress.test.ts` (semínka, která chyby 2 a 3 vyvolávala, stejné blindy, restart mezi handami i během handy), `lobby.test.ts` (založení stolu se stejnými blindy). Ověřeno, že testy starou podobu chyb chytí.
 - Omezení: restart u turnajového stolu těsně po dohrané handě handu dál vrací (turnaj se dozvídá o vyřazení až na předělu); dopady handy se ale už nevracejí osamoceně. Simulace přes skutečný server odehraje za 40 sekund jen několik hand, těžiště je v simulaci herního jádra.
+
+### Seznam turnajů: skončené turnaje ukazovaly výchozí buy-in a stack (21. 11. 2026)
+- **Chyba z praxe:** po zapnutí „Ukázat i skončené“ měl řádek skončeného (a z paměti uvolněného) turnaje jiný buy-in a startovní stack než jeho detail. Řádek četl jen nastavení turnaje bez šablony, takže se ukázaly výchozí hodnoty schématu (buy-in 100, stack 5000).
+- **Oprava:** seznam (`lobby()` v `tournaments.ts`) skládá nastavení stejně jako detail (šablona + nastavení turnaje, `resolveArchived`) a buy-in s poplatkem bere ze skutečných plateb (`entryTerms`), stejně jako karta Informace. Týká se i počtu míst a štítku Živá hra.
+- Test: `tournaments.test.ts` (widget Informace) nově porovnává i řádek seznamu před uvolněním z paměti a po něm. Ověřeno, že starou chybu chytí. V dev datech sedí seznam s detailem u všech 58 skončených a zrušených turnajů.
