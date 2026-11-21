@@ -1006,3 +1006,15 @@ Provedení návrhu z rozboru výše; majitel výslovně požadoval, aby se vzhle
 - **Jediné selhání** bylo v testu freeroll turnaje (`tournaments.test.ts`) a nesouvisí s dnešními změnami: karty se v serverových testech míchají skutečně náhodně a test čekal jeden průběh hry (dva hráči vypadnou ve stejné handě, výplaty 150/75/75). Když první handa skončí jinak, vyjde 150/90/60, což je také správně. Test teď uznává oba výsledky a hlídá součet 300.
 - **Poučení pro příště:** sady se pouštějí z kořene projektu (`npx vitest run …`), kde platí časový limit 60 s z `vitest.config.ts`. Z podsložky `apps/server` platí výchozích 5 s a při souběžném běhu testy falešně selhávají na čase.
 - **Hra naživo:** dva zkušební turnaje s 9 hráči (majitel a 8 botů) odehrané v místní aplikaci po změnách: rozdání, sázky, all-iny, dokládání karet, vyřazení i přechod do další handy proběhly bez chyby.
+
+### Osobní nastavení: úvodní obrazovka a šest témat (krok 1 ze 4, 21. 11. 2026)
+- **Z praxe:** na telefonu se majitel v nastavení ztrácel. Stránka byla dlouhá asi devět obrazovek (přepínač zařízení, 25 motivů, formulář se 102 položkami v jedné kartě, sady, knihovna zvuků) a nastavovalo se na čtyřech místech.
+- **Dohodnutý postup (4 kroky, po každém snímky a souhlas majitele):** 1) úvodní obrazovka a témata, 2) rychlé nastavení u stolu a úklid ℹ️ a ☰, 3) úrovně Základní / Vše a souhrny u řádků, 4) dotažení samostatných obrazovek. Majitel rozhodl: stejné členění i na počítači, karta Rychlé podle návrhu, názvy témat na mně.
+- **Krok 1 hotov:**
+  - **Úvodní obrazovka** (`/nastaveni`): hledání ve všech osobních nastaveních, karta **Rychlé** (Zvuky hry u stolu, Vibrace, Ztlumit hlasatele, Omezit pohyb, Zakrýt moje karty) a šest řádků témat s počtem změněných hodnot. Na telefonu je dlouhá asi jeden a půl obrazovky.
+  - **Témata:** U stolu, Zvuky a vibrace, Upozornění, Vzhled, vlastní zařízení (Telefon nebo Počítač) a Pokročilé. Téma je v adrese (`?tema=`), takže funguje tlačítko Zpět i odkaz přímo na nastavení (`?nastaveni=klíč` otevře správné téma a řádek zvýrazní).
+  - **Pokročilé:** volba zařízení (Oboje / Počítač / Telefon), odkaz na nastavení druhého zařízení, sady nastavení, diagnostika a „Paměť rozhraní“ (rozložení a poslední volby, které si aplikace ukládá sama).
+  - **Motivy** jsou v tématu Vzhled, **pořadí widgetů** v tématu Telefon, **knihovna zvuků** na vlastní obrazovce za tlačítkem v tématu Zvuky.
+  - Nic se nezrušilo, jen přeskupilo. Rozdělení do témat je ve schématu (`packages/shared/src/settings/topics.ts`), nové nastavení se zařadí samo podle klíče.
+- Drobnosti: řádek nastavení se na úzkém displeji láme (text „Osobní nastavení / Vrátit…“ už nepřekrývá název); upozornění na čas se přesunula z podskupiny Animace do „Co se u stolu ukazuje“, animace dopadu výhry naopak do Animací.
+- Testy: `packages/shared/src/settings/topics.test.ts` (každé nastavení právě v jednom tématu). Ověřeno na telefonu 375 × 812 i na počítači: úvod, všech sedm témat, hledání, odkaz na nastavení, přepnutí v kartě Rychlé.

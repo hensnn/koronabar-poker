@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from '../router';
+import { Link, navigate, queryParam, useLocation } from '../router';
 import { SoundLibrary } from './sounds';
 import { checkContrast, resolveTokens } from '@kb/tokens';
 import { useThemes } from '../theme/ThemeProvider';
-import { isLegacyMobileKey, resolveSettings, t, usefulOnKind, type SettingValue } from '@kb/shared';
+import { homeTopics, PERSONAL_QUICK, PERSONAL_TOPICS, resolveSettings, t, topicKeys, topicOf, usefulOnKind, type PersonalTopic, type SettingDef, type SettingValue } from '@kb/shared';
 import { errorText, post } from '../api';
 import { logout, useSession } from '../session';
 import { deviceId, deviceKindOverride, loadKindLayers, resetForBoth, resetKindSetting, saveForBoth, saveKindSetting, setDeviceKindOverride, registry, useSettings } from '../settings';
@@ -107,13 +107,29 @@ export function ProfilePage() {
   );
 }
 
+/** Ikony témat osobního nastavení (názvy a popisy jsou v překladech). */
+const TOPIC_ICON: Record<PersonalTopic, string> = { table: '🎮', sound: '🔊', notify: '🔔', look: '🎨', phone: '📱', desktop: '🖥️', advanced: '🧰' };
+
+/**
+ * Osobní nastavení: úvodní obrazovka (hledání, karta Rychlé a šest témat) a obrazovka jednoho tématu.
+ * Stejné členění na telefonu i na počítači; liší se jen tím, které zařízení má vlastní téma (to druhé je v Pokročilém).
+ * Téma je v adrese (`?tema=`), takže funguje tlačítko Zpět i odkaz přímo na nastavení (`?nastaveni=klíč`).
+ */
 export function SettingsPage() {
-  const [view, setView] = useState<'settings' | 'guide' | 'diagnostics'>('settings');
+  const [view, setView] = useState<'settings' | 'guide'>('settings');
   const settings = useSettings();
-  // Oboje = společné nastavení pro telefon i počítač; Počítač a Telefon = hodnoty jen pro ten druh zařízení (i pro druhý než ten, na kterém právě jsem).
-  const [target, setTarget] = useState<'both' | 'desktop' | 'phone'>('both');
-  const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
+  const { search } = useLocation();
   const here = deviceId();
+  const wantedKey = queryParam(search, 'nastaveni');
+  const asked = queryParam(search, 'tema');
+  // Odkaz přímo na nastavení otevře téma, ve kterém nastavení leží.
+  const topic: PersonalTopic | null = (PERSONAL_TOPICS as readonly string[]).includes(asked) ? (asked as PersonalTopic) : wantedKey && registry.get(wantedKey) ? topicOf(wantedKey) : null;
+  const [query, setQuery] = useState('');
+  // Pro které zařízení se mění společná témata: Oboje (výchozí), nebo jen jeden druh zařízení (volí se v Pokročilém).
+  const [chosen, setChosen] = useState<'both' | 'desktop' | 'phone'>('both');
+  // Témata Telefon a Počítač mění vždy hodnoty svého zařízení, i když právě sedím u toho druhého.
+  const target = topic === 'phone' ? 'phone' : topic === 'desktop' ? 'desktop' : chosen;
+  const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const remote = target !== 'both' && target !== here;
   const [other, setOther] = useState<Record<string, SettingValue> | null>(null);
   useEffect(() => {
@@ -127,7 +143,6 @@ export function SettingsPage() {
       alive = false;
     };
   }, [target, remote]);
-  const userKeys = useMemo(() => registry.all().filter((d) => d.scopes?.includes('user')), []);
   const remoteResolved = useMemo(() => (remote && other ? resolveSettings(registry, [{ scope: 'global', values: settings.global }, { scope: 'user', values: settings.user }, { scope: 'userDevice', values: other }]) : null), [remote, other, settings.global, settings.user]);
   const values = remote ? (remoteResolved?.values ?? {}) : settings.values;
   const origins = remote ? (remoteResolved?.origins ?? {}) : settings.origins;
@@ -155,57 +170,160 @@ export function SettingsPage() {
     });
   };
 
+  // Klíče témat se počítají jednou; co se na daném zařízení nikdy neprojeví, se u společných témat nenabízí.
+  const keysOf = useMemo(() => Object.fromEntries(PERSONAL_TOPICS.map((id) => [id, new Set(topicKeys(registry, id))])) as Record<PersonalTopic, Set<string>>, []);
+  const useful = (key: string) => target === 'both' || usefulOnKind(target, key);
+  const form = (allowed: (d: SettingDef) => boolean, extra: { bare?: boolean; searchText?: string; plainOrder?: readonly string[] }) => (
+    <SettingsForm registry={registry} values={values} origins={origins} editScope={editScope} onChange={change} onReset={reset} issues={[]} allowedKeys={allowed} categoryOrder={PERSONAL_ORDER} {...extra} />
+  );
+  const ownOrigin = (key: string) => settings.origins[key] === 'user' || settings.origins[key] === 'userDevice';
+  const open = (id: PersonalTopic | null) => {
+    setMsg(null);
+    navigate(id ? `/nastaveni?tema=${id}` : '/nastaveni');
+  };
+
+  const head = (
+    <>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="font-heading text-2xl font-bold">{t(topic ? 'settings.personal.title' : 'settings.home.title')}</h1>
+      </div>
+      {!topic && <Tabs tabs={[{ id: 'settings', label: t('guide.tab.settings') }, { id: 'guide', label: `📖 ${t('guide.tab.guide')}` }]} value={view} onChange={setView} />}
+    </>
+  );
+
+  if (!topic && view === 'guide')
+    return (
+      <div className="flex flex-col gap-3">
+        {head}
+        <Guide />
+      </div>
+    );
+
+  // ---------- úvodní obrazovka ----------
+  if (!topic) {
+    const q = query.trim();
+    return (
+      <div className="flex flex-col gap-3">
+        {head}
+        <input className="rounded-sm border border-line bg-surface px-3 py-2 text-text" type="search" placeholder={t('settings.search')} aria-label={t('settings.search')} value={query} onChange={(e) => setQuery(e.target.value)} />
+        {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
+        {q ? (
+          form((d) => PERSONAL_TOPICS.some((id) => keysOf[id].has(d.key)) && usefulOnKind(here, d.key), { searchText: q })
+        ) : (
+          <>
+            <Card title={t('settings.quick')} foldable={false}>
+              {form((d) => PERSONAL_QUICK.includes(d.key), { plainOrder: PERSONAL_QUICK })}
+            </Card>
+            <nav aria-label={t('settings.sections')} className="flex flex-col overflow-hidden rounded-lg border border-line bg-surface">
+              {homeTopics(here).map((id, i) => {
+                const changed = [...keysOf[id]].filter(ownOrigin).length;
+                return (
+                  <button key={id} type="button" onClick={() => open(id)} className={`flex items-center px-3 py-3 gap-3 text-left ${i > 0 ? 'border-t border-line' : ''}`}>
+                    <span aria-hidden="true" className="w-7 shrink-0 text-center text-xl">
+                      {TOPIC_ICON[id]}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold">{t(`settings.topic.${id}`)}</span>
+                      <span className="block text-sm text-muted">{t(`settings.topic.${id}.help`)}</span>
+                    </span>
+                    {changed > 0 && <span className="shrink-0 rounded-full bg-accent px-2 text-xs text-on-act">{t('settings.topic.changed', { n: changed })}</span>}
+                    <span aria-hidden="true" className="shrink-0 text-muted">
+                      ›
+                    </span>
+                  </button>
+                );
+              })}
+            </nav>
+          </>
+        )}
+      </div>
+    );
+  }
+
+  // ---------- knihovna zvuků: vlastní obrazovka, ať téma Zvuky není dlouhé ----------
+  if (topic === 'sound' && queryParam(search, 'cast') === 'knihovna')
+    return (
+      <div className="flex flex-col gap-3">
+        {head}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button onClick={() => open('sound')}>← {t('settings.topic.sound')}</Button>
+        </div>
+        <SoundLibrary />
+      </div>
+    );
+
+  // ---------- jedno téma ----------
+  const otherDevice = here === 'phone' ? 'desktop' : 'phone';
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="font-heading text-2xl font-bold">{t('settings.personal.title')}</h1>
+      {head}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button onClick={() => open(null)}>← {t('settings.topic.back')}</Button>
+        <h2 className="font-heading text-xl font-bold">
+          <span aria-hidden="true">{TOPIC_ICON[topic]}</span> {t(`settings.topic.${topic}`)}
+        </h2>
       </div>
-      <Tabs tabs={[{ id: 'settings', label: t('guide.tab.settings') }, { id: 'guide', label: `📖 ${t('guide.tab.guide')}` }, { id: 'diagnostics', label: `🩺 ${t('guide.tab.diagnostics')}` }]} value={view} onChange={setView} />
-      {view === 'diagnostics' ? (
-        <Diagnostics />
-      ) : view === 'guide' ? (
-        <Guide />
-      ) : (
-        <>
-      <Notice>{t('settings.personal.sync')}</Notice>
-      <label className="flex flex-wrap items-center gap-2 text-sm">
-        {t('settings.personal.deviceKind')}
-        <select className="rounded-sm border border-line bg-surface px-2 py-1" value={deviceKindOverride()} onChange={(e) => setDeviceKindOverride(e.target.value as 'auto' | 'phone' | 'desktop')}>
-          <option value="auto">{t('settings.personal.kind.auto')}</option>
-          <option value="phone">{t('settings.personal.kind.phone')}</option>
-          <option value="desktop">{t('settings.personal.kind.desktop')}</option>
-        </select>
-      </label>
-      <Tabs
-        tabs={[
-          { id: 'both' as const, label: t('settings.personal.tab.both') },
-          { id: 'desktop' as const, label: '🖥️ ' + t('settings.personal.tab.desktop') + (here === 'desktop' ? ` ${t('settings.personal.thisDevice')}` : '') },
-          { id: 'phone' as const, label: '📱 ' + t('settings.personal.tab.phone') + (here === 'phone' ? ` ${t('settings.personal.thisDevice')}` : '') },
-        ]}
-        value={target}
-        onChange={(id) => {
-          setTarget(id);
-          setMsg(null);
-        }}
-      />
-      <p className="text-sm text-muted">{t(`settings.personal.hint.${target}`)}</p>
+      {(topic === 'phone' || topic === 'desktop') && <p className="text-sm text-muted">{t(topic === 'phone' ? 'settings.topic.forPhone' : 'settings.topic.forDesktop')}</p>}
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
+      {topic === 'advanced' && (
+        <>
+          <Card title={t('settings.advanced.device')} foldId="nastaveni|zarizeni">
+            <div className="flex flex-col gap-2">
+              <p className="text-sm text-muted">{t('settings.personal.sync')}</p>
+              <label className="flex flex-wrap items-center gap-2 text-sm">
+                {t('settings.personal.deviceKind')}
+                <select className="rounded-sm border border-line bg-surface px-2 py-1" value={deviceKindOverride()} onChange={(e) => setDeviceKindOverride(e.target.value as 'auto' | 'phone' | 'desktop')}>
+                  <option value="auto">{t('settings.personal.kind.auto')}</option>
+                  <option value="phone">{t('settings.personal.kind.phone')}</option>
+                  <option value="desktop">{t('settings.personal.kind.desktop')}</option>
+                </select>
+              </label>
+              <Tabs
+                tabs={[
+                  { id: 'both' as const, label: t('settings.personal.tab.both') },
+                  { id: 'desktop' as const, label: '🖥️ ' + t('settings.personal.tab.desktop') + (here === 'desktop' ? ` ${t('settings.personal.thisDevice')}` : '') },
+                  { id: 'phone' as const, label: '📱 ' + t('settings.personal.tab.phone') + (here === 'phone' ? ` ${t('settings.personal.thisDevice')}` : '') },
+                ]}
+                value={chosen}
+                onChange={(id) => {
+                  setChosen(id);
+                  setMsg(null);
+                }}
+              />
+              <p className="text-sm text-muted">{t(`settings.personal.hint.${chosen}`)}</p>
+              <Button onClick={() => open(otherDevice)}>
+                {TOPIC_ICON[otherDevice]} {t(`settings.topic.other.${otherDevice}`)} ›
+              </Button>
+            </div>
+          </Card>
+          <SettingsShare />
+          <Diagnostics />
+        </>
+      )}
       {remote && !other ? (
         <Spinner label={t('app.loading')} />
       ) : (
         <>
-          {target === 'phone' && (
+          {topic === 'phone' && (
             <Card title={`📱 ${t('mobile.order.title')}`} foldId="nastaveni|poradi-telefon">
               <MobileOrderEditor values={values} onChange={change} />
             </Card>
           )}
-          <ThemeChooser onPick={(id) => change('ui.themeId', id)} current={String(values['ui.themeId'])} />
-          <SettingsForm registry={registry} values={values} origins={origins} editScope={editScope} onChange={change} onReset={reset} issues={[]} allowedKeys={(d) => userKeys.some((x) => x.key === d.key) && (target === 'both' ? !isLegacyMobileKey(d.key) : usefulOnKind(target, d.key))} categoryOrder={PERSONAL_ORDER} />
+          {topic === 'look' && <ThemeChooser onPick={(id) => change('ui.themeId', id)} current={String(values['ui.themeId'])} />}
+          {topic === 'advanced' ? (
+            <Card title={t('settings.advanced.memory')} foldId="nastaveni|pamet-rozhrani" defaultOpen={false}>
+              <p className="mb-2 text-sm text-muted">{t('settings.advanced.memoryHelp')}</p>
+              {form((d) => keysOf.advanced.has(d.key), { bare: true })}
+            </Card>
+          ) : (
+            form((d) => keysOf[topic].has(d.key) && useful(d.key), { bare: true })
+          )}
         </>
       )}
-      <SettingsShare />
-      <SoundLibrary />
-        </>
+      {topic === 'sound' && (
+        <Button onClick={() => navigate('/nastaveni?tema=sound&cast=knihovna')}>
+          🎵 {t('settings.topic.soundLibrary')} ›
+        </Button>
       )}
     </div>
   );

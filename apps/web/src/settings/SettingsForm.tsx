@@ -49,6 +49,10 @@ interface Props {
   categoryOrder?: string[];
   /** Zjednodušené zobrazení uvnitř jiné karty: bez hledání, bez postranního panelu, panely podskupin přímo pod sebou. */
   bare?: boolean;
+  /** Hledaný text zvenku (úvodní obrazovka nastavení): formulář ukáže jen plochý seznam nalezených položek, bez vlastního pole. */
+  searchText?: string;
+  /** Jen řádky daných nastavení v tomto pořadí, bez karet a podskupin (karta „Rychlé“). */
+  plainOrder?: readonly string[];
 }
 
 const field =
@@ -205,7 +209,7 @@ export function SettingsForm(p: Props) {
   };
 
   // Fulltext: všechna slova dotazu se musí najít v názvu, nápovědě, klíči, kategorii nebo názvech možností.
-  const q = fold(query);
+  const q = fold(p.searchText ?? query);
   const words = q.split(/\s+/).filter(Boolean);
   const matches = (d: SettingDef) => {
     const hay = fold([t(labelKey(d.key)), t(helpKey(d.key)), d.key, t(categoryKey(d.category)), ...(d.type === 'enum' ? d.options.map((o) => t(optionKey(d.key, o))) : [])].join(' '));
@@ -338,6 +342,18 @@ export function SettingsForm(p: Props) {
     );
   };
 
+  if (p.plainOrder) {
+    const defs = p.plainOrder.map((k) => registry.get(k)).filter((d): d is SettingDef => !!d && present.has(d.key));
+    return <div ref={rootRef} className="flex flex-col gap-2">{defs.map((d) => <Row key={d.key} def={d} {...p} rowClass={`border-l-4 ${tone(d.category).row}`} links={linksOf(d.key)} linkTo={linkTo} onGo={goTo} compact />)}</div>;
+  }
+  if (p.searchText !== undefined) {
+    return (
+      <div ref={rootRef} className="flex flex-col gap-2">
+        {found.map(row)}
+        {found.length === 0 && <p className="text-muted">{t('settings.searchNone')}</p>}
+      </div>
+    );
+  }
   if (p.bare) return <div ref={rootRef} className="flex flex-col gap-2">{sections.flatMap((x) => x.cats).map(category)}</div>;
 
   return (
@@ -415,7 +431,7 @@ function LinkList({ links, onGo }: { links: SettingLink[]; onGo: (key: string) =
   );
 }
 
-function Row({ def, values, origins, editScope, onChange, onReset, issues, pendingKeys, rowClass = '', links = [], linkTo, onGo, highlight = false, hiddenCount = 0, editedAt = null }: Props & { def: SettingDef; rowClass?: string; /** Kolik závislých voleb je teď schovaných (ukážou se po zapnutí nebo jiné volbě). */ hiddenCount?: number; /** Stránka, kde se nastavení upravuje pohodlně (pole je tu jen jako technický text). */ editedAt?: SettingLink | null; /** Prokliky na související nastavení a stránky (ukazují se v nápovědě). */ links?: SettingLink[]; linkTo?: (target: string) => SettingLink | null; onGo?: (key: string) => void; /** Sem právě vedl proklik: řádek je zvýrazněný. */ highlight?: boolean }) {
+function Row({ def, values, origins, editScope, onChange, onReset, issues, pendingKeys, rowClass = '', links = [], linkTo, onGo, highlight = false, hiddenCount = 0, editedAt = null, compact = false }: Props & { def: SettingDef; rowClass?: string; /** Úsporný řádek (karta „Rychlé“): jen přepínač, název a nápověda, bez původu hodnoty. */ compact?: boolean; /** Kolik závislých voleb je teď schovaných (ukážou se po zapnutí nebo jiné volbě). */ hiddenCount?: number; /** Stránka, kde se nastavení upravuje pohodlně (pole je tu jen jako technický text). */ editedAt?: SettingLink | null; /** Prokliky na související nastavení a stránky (ukazují se v nápovědě). */ links?: SettingLink[]; linkTo?: (target: string) => SettingLink | null; onGo?: (key: string) => void; /** Sem právě vedl proklik: řádek je zvýrazněný. */ highlight?: boolean }) {
   const value = values[def.key] as SettingValue;
   const unsaved = pendingKeys?.includes(def.key) ?? false;
   const origin = origins[def.key] ?? 'default';
@@ -435,18 +451,18 @@ function Row({ def, values, origins, editScope, onChange, onReset, issues, pendi
     </span>
   );
   return (
-    <div id={`row-${def.key}`} className={`kd-row rounded-md border ${def.dependsOn ? 'ml-4' : ''} ${changed ? 'border-accent bg-accent/10' : 'border-line bg-surface'} ${highlight ? 'ring-2 ring-primary' : ''} ${rowClass}`}>
+    <div id={`row-${def.key}`} className={`kd-row rounded-md border ${def.dependsOn && !compact ? 'ml-4' : ''} ${changed && !compact ? 'border-accent bg-accent/10' : 'border-line bg-surface'} ${highlight ? 'ring-2 ring-primary' : ''} ${rowClass}`}>
       <div className="flex items-start gap-2">
         {isBool && <input id={id} type="checkbox" role="switch" className="mt-1" checked={Boolean(value)} onChange={(e) => onChange(def.key, e.target.checked)} />}
         <div className="min-w-0 flex-1">
-          <div className="flex items-baseline justify-between gap-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2">
             <span className="min-w-0">
             <label htmlFor={id} className="font-medium">
               {def.dependsOn && <span aria-hidden="true" className="mr-1 text-muted">↳</span>}
               {t(labelKey(def.key))}
-              {changed && <span className="ml-2 rounded-sm bg-accent px-1 text-xs font-normal text-on-act">{t('settings.changed')}</span>}
+              {changed && !compact && <span className="ml-2 rounded-sm bg-accent px-1 text-xs font-normal text-on-act">{t('settings.changed')}</span>}
             </label>
-            {!helpOpen && (
+            {!helpOpen && !compact && (
               <span className={`ml-2 text-xs ${when.cls.split(' ')[1] ?? ''}`} title={t(`settings.mutability.${def.mutability}`)} aria-label={t(`settings.mutability.${def.mutability}`)}>
                 {when.icon}
               </span>
@@ -455,7 +471,7 @@ function Row({ def, values, origins, editScope, onChange, onReset, issues, pendi
               ?{links.length > 0 && <span aria-hidden="true"> →</span>}
             </button>
             </span>
-            <span className={`shrink-0 text-sm ${own ? 'text-primary' : 'text-muted'}`}>
+            {!compact && <span className={`shrink-0 text-sm ${own ? 'text-primary' : 'text-muted'}`}>
               {unsaved && <span className="mr-2 rounded-sm bg-warning px-1 text-xs text-on-primary">{t('settings.unsaved')}</span>}
               {t(`settings.origin.${origin}`)}
               {own && (
@@ -463,7 +479,7 @@ function Row({ def, values, origins, editScope, onChange, onReset, issues, pendi
                   {t('settings.resetToInherited')}
                 </button>
               )}
-            </span>
+            </span>}
           </div>
         </div>
       </div>

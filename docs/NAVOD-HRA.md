@@ -324,3 +324,7 @@ U každého nastavení otevřeš nápovědu klepnutím na **?**. Když nastaven�
 ### Stůl na telefonu
 
 Na telefonu jsou sázky, právě provedené akce, šance na výhru a bounty v jednom úsporném řádku přímo pod žetony každého hráče. Střed stolu tak zůstává volný a karty na stole i bank jsou vždy vidět, i když hraje devět hráčů. Bank se ukazuje jen číslem. Kdo chce původní podobu (sázky na stole, bubliny s akcemi), vypne v osobním nastavení **Telefon: sázky a akce u sedadel**. Na počítači se nic nemění.
+
+### Osobní nastavení
+
+Stránka **Nastavení** začíná přehledem: nahoře hledání, pod ním karta **Rychlé** s nejčastějšími přepínači a šest témat: **U stolu**, **Zvuky a vibrace**, **Upozornění**, **Vzhled**, **Telefon** (na počítači **Počítač**) a **Pokročilé**. Klepnutím na téma se otevřou jen jeho volby, tlačítkem **Zpět na přehled** se vrátíš. Nastavení pro druhé zařízení, sdílení a obnovu nastavení a diagnostiku najdeš v Pokročilém.
