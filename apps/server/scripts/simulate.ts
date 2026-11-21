@@ -345,6 +345,18 @@ async function tournamentPhase(name: string, over: Record<string, string | numbe
       };
     }
   }
+  // Turnaj nesmí evidovat rozehranou handu u stolu, který ji už nehraje (zrušený stůl, dohraná handa bez ohlášení konce):
+  // přestávka a nabídka add-onu by pak čekaly na handu, která neexistuje.
+  const handLog: string[] = [];
+  let leakReported = false;
+  {
+    const t = server.tournaments.get(id)! as unknown as { onTableEvent: (e: { type: string; handId?: string }, o?: unknown) => void };
+    const orig = t.onTableEvent.bind(t);
+    t.onTableEvent = (e, o) => {
+      if (e.type === 'handStart' || e.type === 'handEnd' || e.type === 'handFinished' || e.type === 'bust') handLog.push(`${e.type}:${e.handId ?? ''}`);
+      return orig(e, o);
+    };
+  }
   const decidingSince = new Map<string, number>();
   const maxDecideMs = (Number(over['tournament.rebuyDecisionSeconds'] ?? 30) + (over['tournament.rebuyWaitsForOffline'] ? Number(over['tournament.rebuyOfflineMaxSeconds'] ?? 0) : 0) + (over['tournament.breakEveryLevels'] ? Number(over['tournament.breakMinutes'] ?? 0) * 60 : 0) + 20) * 1000;
   await server.tournaments.start(admin!, id);
@@ -393,7 +405,9 @@ async function tournamentPhase(name: string, over: Record<string, string | numbe
       await sleep(400);
       await server.tournaments.pause(admin!, id, true).catch(() => undefined);
     }
-    const key = `${st.status}:${st.eliminations.length}:${tour.levelNumber()}:${server.tournaments.tableIdsOf(id).join(',')}`;
+    // „Beze změny“ = nic se neděje: žádná nová handa, vyřazení, rebuy ani level. (Jen vyřazení a level nestačí: v rebuy turnaji
+    // se v prvním levelu dlouho nikdo nevyřadí, i když se normálně hraje.)
+    const key = `${st.status}:${st.eliminations.length}:${tour.levelNumber()}:${server.tournaments.tableIdsOf(id).join(',')}:${handLog.length}:${st.players.reduce((n, p) => n + p.rebuys, 0)}`;
     if (key !== lastKey) {
       lastKey = key;
       lastChange = Date.now();
@@ -402,12 +416,24 @@ async function tournamentPhase(name: string, over: Record<string, string | numbe
         const tables = server.tournaments.tableIdsOf(id).map((tid) => {
           const a = server.tables.actors.get(tid);
           const v = a?.viewFor(null);
-          return `${tid}:${a?.currentPhase()}${v?.paused ? ':held' : ''}${v?.vote ? ':vote' : ''}${v?.choice ? ':choice' : ''}${v?.nextHandAt ? ':next' : ''}`;
+          const inner = a as unknown as { settling?: boolean; pendingStart?: unknown } | undefined;
+          const seats = a?.playersSeated().map((x) => `${x.seat}:${x.mode}:${x.chips}+${x.pendingChips}${x.connected ? '' : ':off'}`).join(' ');
+          return `${tid}:${a?.currentPhase()}${v?.paused ? ':held' : ''}${v?.vote ? ':vote' : ''}${v?.choice ? ':choice' : ''}${v?.nextHandAt ? ':next' : ''}${(a as unknown as { isHeld?: () => boolean } | undefined)?.isHeld?.() ? ':drzen' : ''}${inner?.settling ? ':settling' : ''}${inner?.pendingStart ? ':planned' : ''} [${seats}]`;
         });
         const live = (tour as unknown as { liveHands: Set<string> }).liveHands;
         problem(`turnaj ${name}: beze změny (vyřazeno ${st.eliminations.length}, level ${tour.levelNumber()}, onBreak ${st.onBreak}, breakPending ${!!st.breakPending}, addonPending ${!!st.addonOfferPending}, paused ${!!st.paused}, rozehrané handy ${live.size}, stoly ${tables.join(',')}, hráči ${st.players.map((p) => p.status).join('/')})`);
       }
       lastChange = Date.now();
+    }
+    {
+      const live = (tour as unknown as { liveHands: Set<string> }).liveHands;
+      const current = new Set(server.tournaments.tableIdsOf(id).map((tid) => server.tables.actors.get(tid)?.viewFor(null).handId ?? ''));
+      const stale = [...live].filter((h) => !current.has(h));
+      if (stale.length > 0 && !leakReported && st.status === 'running') {
+        leakReported = true;
+        problem(`turnaj ${name}: turnaj eviduje rozehranou handu, kterou žádný stůl nehraje (${stale.join(', ')}; stoly ${[...current].join(', ')})`);
+        console.log('    UDÁLOSTI', handLog.filter((x) => stale.some((h) => x.endsWith(h))).join(' | '), '… poslední:', handLog.slice(-12).join(' | '));
+      }
     }
     if (tick % 4 === 0) checkInvariants(`turnaj ${name} t${tick}`);
     if (st.status === 'finished' || st.status === 'cancelled') break;
