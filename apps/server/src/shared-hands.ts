@@ -54,8 +54,12 @@ export class SharedHandService {
     return row;
   }
 
-  /** Sdílí handu do chatu. Kdo v handě nehrál, musí mít oprávnění ke statistikám. */
-  async share(userId: string, handId: string, opts: { reveal?: boolean; channelId?: string | null; poll?: boolean } = {}, meta: Meta = {}): Promise<{ id: string; pollError?: string }> {
+  /**
+   * Sdílí handu do chatu. Kdo v handě nehrál, musí mít oprávnění ke statistikám.
+   * `simple`: do chatu jde jednoduchá podoba (jména hráčů a jejich ukázané karty) místo karty s přehrávačem; používá se u stolu.
+   * Do zadaného kanálu smí zpráva jen tehdy, když tam uživatel smí psát (hlídá chat).
+   */
+  async share(userId: string, handId: string, opts: { reveal?: boolean; channelId?: string | null; poll?: boolean; simple?: boolean } = {}, meta: Meta = {}): Promise<{ id: string; pollError?: string }> {
     this.enabled();
     const [h] = await this.deps.db.select({ id: schema.hands.id, number: schema.hands.handNumber }).from(schema.hands).where(eq(schema.hands.id, handId));
     if (!h) throw new HandError('NOT_FOUND');
@@ -80,7 +84,7 @@ export class SharedHandService {
         pollError = e instanceof Error ? e.message : 'POLL';
       }
     }
-    await this.deps.postChat(userId, opts.channelId ?? null, `{{ruka:${id}}}`);
+    await this.deps.postChat(userId, opts.channelId ?? null, `{{${opts.simple ? 'karty' : 'ruka'}:${id}}}`);
     await this.deps.audit.log({ actorId: userId, action: 'handa.sdilet', targetType: 'shared_hand', targetId: id, after: { handId, reveal }, ...meta });
     return { id, ...(pollError ? { pollError } : {}) };
   }

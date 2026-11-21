@@ -7,6 +7,7 @@ import { sendMessage, useChatStore } from '../chat-store';
 import { Link } from '../router';
 import { Badge, Button, Modal, Notice, Spinner, TextInput } from '../ui';
 import { HandReplayBody, fmtDate, type HandDetail } from './hand-replay';
+import { CardView } from '../table/CardView';
 
 interface SharedView {
   shared: { id: string; sharedBy: { userId: string; nickname: string } | null; createdAt: number; pollId: string | null; revealed: string[] };
@@ -137,12 +138,46 @@ export function HandCard({ id }: { id: string }) {
   );
 }
 
-/** Tlačítko „Sdílet v chatu“ u přehrané handy: volitelně odkryje vlastní karty a založí anketu. */
+/** Jednoduchá podoba sdílené handy pro chat u stolu: jména hráčů a jejich ukázané karty; klepnutím na „Přehrát“ se otevře celá handa. */
+export function HandCardsLine({ id }: { id: string }) {
+  const { v } = useShared(id);
+  const [open, setOpen] = useState(false);
+  if (v === undefined) return null;
+  if (v === null) return <span className="text-sm text-muted">{t('hand.cardGone')}</span>;
+  const shown = v.hand.players.filter((p) => p.hole);
+  return (
+    <span className="my-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span className="text-xs text-muted">{t('hand.cardsTitle', { n: v.hand.handNumber })}</span>
+      {shown.length === 0 && <span className="text-sm text-muted">{t('hand.cardsNone')}</span>}
+      {shown.map((p) => (
+        <span key={p.userId} className="inline-flex items-center gap-1">
+          <strong className="text-sm">{p.nickname}</strong>
+          <span className="inline-flex gap-0.5">
+            {p.hole!.map((c) => (
+              <CardView key={c} card={c} mini still />
+            ))}
+          </span>
+        </span>
+      ))}
+      <button className="text-xs underline" onClick={() => setOpen(true)}>
+        {t('hand.open')}
+      </button>
+      {open && <HandViewer id={id} onClose={() => setOpen(false)} />}
+    </span>
+  );
+}
+
+/**
+ * Tlačítko „Sdílet v chatu“ u přehrané handy: volitelně odkryje vlastní karty a založí anketu.
+ * S `channelId` (historie hand u stolu) jde handa do chatu u stolu v jednoduché podobě (jména a karty), ne do hlavního chatu.
+ */
 import { useFeatures } from '../features';
 
-export function ShareHandButton({ handId }: { handId: string }) {
+export function ShareHandButton({ handId, channelId }: { handId: string; /** Kanál chatu u stolu; bez něj jde handa do hlavního chatu. */ channelId?: string }) {
+  const atTable = !!channelId;
   const [open, setOpen] = useState(false);
-  const [reveal, setReveal] = useState(false);
+  // U stolu se sdílí hlavně proto, aby ostatní viděli moje karty: volba je předem zaškrtnutá (jde odškrtnout).
+  const [reveal, setReveal] = useState(atTable);
   const [poll, setPoll] = useState(false);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
@@ -154,7 +189,7 @@ export function ShareHandButton({ handId }: { handId: string }) {
   if (!features.shareHands || !features.chat) return null;
   return (
     <>
-      <Button onClick={() => setOpen(true)}>{t('hand.share')}</Button>
+      <Button onClick={() => setOpen(true)}>{t(atTable ? 'hand.shareTable' : 'hand.share')}</Button>
       {msg && (
         <span role="status" className="ml-2 text-sm text-muted">
           {msg}
@@ -163,12 +198,12 @@ export function ShareHandButton({ handId }: { handId: string }) {
       {open && (
         <Modal title={t('hand.shareTitle')} onClose={() => setOpen(false)}>
           <div className="flex flex-col gap-3">
-            <p className="text-sm text-muted">{t('hand.shareHelp')}</p>
+            <p className="text-sm text-muted">{t(atTable ? 'hand.shareHelpTable' : 'hand.shareHelp')}</p>
             {error && <Notice kind="error">{error}</Notice>}
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={reveal} onChange={(e) => setReveal(e.target.checked)} /> {t('hand.shareReveal')}
             </label>
-            {features.polls && (
+            {features.polls && !atTable && (
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={poll} onChange={(e) => setPoll(e.target.checked)} /> {t('hand.sharePoll')}
             </label>
@@ -178,8 +213,8 @@ export function ShareHandButton({ handId }: { handId: string }) {
                 variant="primary"
                 onClick={async () => {
                   try {
-                    await post(`/api/stats/hands/${handId}/share`, { reveal, poll });
-                    setMsg(t('hand.shared'));
+                    await post(`/api/stats/hands/${handId}/share`, atTable ? { reveal, channelId, simple: true } : { reveal, poll });
+                    setMsg(t(atTable ? 'hand.sharedTable' : 'hand.shared'));
                     setOpen(false);
                   } catch (e) {
                     setError(errorText(e));

@@ -1389,7 +1389,7 @@ export async function registerRoutes(app: FastifyInstance, svc: Services, opts: 
     });
   const sid = (req: FastifyRequest) => (req.params as { id: string }).id;
   app.post('/api/stats/hands/:id/share', handGuard(async (req, reply) => {
-    const b = z.object({ reveal: z.boolean().optional(), poll: z.boolean().optional(), channelId: z.string().uuid().nullable().optional() }).parse(req.body ?? {});
+    const b = z.object({ reveal: z.boolean().optional(), poll: z.boolean().optional(), channelId: z.string().uuid().nullable().optional(), simple: z.boolean().optional() }).parse(req.body ?? {});
     reply.send(await svc.sharedHands().share(need(req).id, sid(req), b, meta(req)));
   }));
   app.get('/api/shared-hands/:id', handGuard(async (req, reply) => reply.send(await svc.sharedHands().view(need(req).id, sid(req)))));

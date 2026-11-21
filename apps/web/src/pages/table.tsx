@@ -440,7 +440,7 @@ export function TablePage({ tableId }: { tableId: string }) {
       )}
       {showSettlement && <SettlementDialog tableId={tableId} onClose={() => setShowSettlement(false)} />}
       {showMoney && view && <MyMoneyDialog view={view} tableId={tableId} tournamentId={isTournament ? tournamentId : null} onClose={() => setShowMoney(false)} />}
-      {history && <HandHistory tableId={tableId} onClose={() => setHistory(false)} />}
+      {history && <HandHistory tableId={tableId} chatChannelId={channel?.id} onClose={() => setHistory(false)} />}
     </div>
     </TableWidgetsProvider>
   );

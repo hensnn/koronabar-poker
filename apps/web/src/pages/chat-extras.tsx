@@ -4,9 +4,9 @@ import { errorText, get, post } from '../api';
 import { sendMessage, useChatStore } from '../chat-store';
 import { Link } from '../router';
 import { Badge, Button } from '../ui';
-import { HandCard } from './hand-share';
+import { HandCard, HandCardsLine } from './hand-share';
 
-const TOKEN = /\{\{(turnaj|stul|anketa|ruka):([\w-]{1,80})\}\}/g;
+const TOKEN = /\{\{(turnaj|stul|anketa|ruka|karty):([\w-]{1,80})\}\}/g;
 
 interface TournamentBrief {
   name: string;
@@ -109,7 +109,7 @@ export function RichBody({ body }: { body: string }) {
   for (const m of body.matchAll(TOKEN)) {
     const at = m.index ?? 0;
     if (at > last) parts.push(body.slice(last, at));
-    parts.push(m[1] === 'ruka' ? <HandCard key={at} id={m[2]!} /> : m[1] === 'turnaj' ? <TournamentCard key={at} id={m[2]!} /> : m[1] === 'anketa' ? <PollCard key={at} id={m[2]!} /> : <TableCard key={at} id={m[2]!} />);
+    parts.push(m[1] === 'ruka' ? <HandCard key={at} id={m[2]!} /> : m[1] === 'karty' ? <HandCardsLine key={at} id={m[2]!} /> : m[1] === 'turnaj' ? <TournamentCard key={at} id={m[2]!} /> : m[1] === 'anketa' ? <PollCard key={at} id={m[2]!} /> : <TableCard key={at} id={m[2]!} />);
     last = at + m[0].length;
   }
   if (parts.length === 0) return <p className="whitespace-pre-wrap break-words">{body}</p>;

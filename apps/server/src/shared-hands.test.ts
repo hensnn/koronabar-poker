@@ -85,6 +85,18 @@ describe('sdílené handy', { timeout: 90_000 }, () => {
     // zpráva v chatu obsahuje token karty
     const msgs = await c.server.db.select().from(schema.chatMessages);
     expect(msgs.some((m) => m.body === `{{ruka:${id}}}`)).toBe(true);
+
+    // sdílení u stolu: jednoduchá podoba (jména a karty) jde do zadaného kanálu, ne do hlavního chatu
+    const room = await c.server.chat.ensureMainChannel();
+    const before = (await c.server.db.select().from(schema.chatMessages)).length;
+    const again = await c.server.sharedHands.share(a, 'sh-1', { channelId: room, simple: true });
+    expect(again.id).toBe(id);
+    const after = await c.server.db.select().from(schema.chatMessages);
+    expect(after).toHaveLength(before + 1);
+    expect(after.some((m) => m.body === `{{karty:${id}}}` && m.channelId === room)).toBe(true);
+    // do kanálu, kam uživatel nesmí psát (nebo který neexistuje), se handa neodešle
+    await expect(c.server.sharedHands.share(a, 'sh-1', { channelId: '00000000-0000-4000-8000-000000000000', simple: true })).rejects.toThrow();
+    expect(await c.server.db.select().from(schema.chatMessages)).toHaveLength(before + 1);
   });
 
   it('komentáře (limit, mazání), reakce a vypnutí sdílení', async () => {

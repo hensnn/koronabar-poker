@@ -937,3 +937,10 @@ Nová stránka Správa → Zprávy členům: příjemci podle rolí, přihláše
 - **Nově:** tři parametry `special.sevenTwo*` mají `appliesTo: 'cash'`, takže se ve formuláři turnaje (založení, úprava, šablony turnajů) nenabízejí; u cash stolu zůstávají. Turnajový stůl už 7-2 bonus neuvádí ani mezi štítky ve widgetu O hře (dřív ho uváděl, i když neplatil).
 - Podle zavedeného pravidla pro herní parametry se 7-2 bonus přestal nabízet i v globálním nastavení (hodnota se u her stejně bere ze šablony).
 - Ověřeno: okno Založit turnaj skupinu Sedm-dva bonus neukazuje, okno Založit stůl ano.
+
+### Sdílení handy z historie u stolu: do chatu u stolu, jednoduše (21. 11. 2026)
+- **Z praxe:** handa sdílená z historie u stolu šla do hlavního chatu jako velká karta s přehrávačem, což u stolu nedává smysl.
+- **Nově:** tlačítko v historii hand u stolu se jmenuje **Sdílet do chatu u stolu** a pošle handu do chatu toho stolu (u turnaje do chatu turnaje) v jednoduché podobě: číslo handy, jména hráčů a obrázky jejich karet. Odkaz **Přehrát** otevře celou handu. Volba „Odkrýt i moje karty“ je u stolu předem zaškrtnutá (jde odškrtnout); anketa se u stolu nenabízí.
+- Cizí karty se dál neukážou: jen ty odkryté při showdownu a karty, které si autor sám odkryl (rozhoduje server, `handDetailShared`). Do kanálu, kam uživatel nesmí psát, se handa nepošle (hlídá chat).
+- Sdílení ze Statistik se nemění (hlavní chat, karta s přehrávačem).
+- Technicky: `share(..., { channelId, simple })` posílá značku `{{karty:id}}` místo `{{ruka:id}}`; klient ji kreslí jako `HandCardsLine`. Test v `shared-hands.test.ts`. Ověřeno u cash stolu v místní aplikaci.

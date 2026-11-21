@@ -41,7 +41,7 @@ function Cards({ list }: { list: string[] }) {
  * Historie hand u tohoto stolu: okno stálé velikosti se stručným seznamem (jeden řádek na handu: číslo, čas, moje karty, stůl,
  * pot a výsledek). Podrobný průběh po akcích se otevře klepnutím na řádek, ve stejném okně.
  */
-export function HandHistory({ tableId, onClose }: { tableId: string; onClose: () => void }) {
+export function HandHistory({ tableId, chatChannelId, onClose }: { tableId: string; /** Kanál chatu u stolu: sdílená handa jde tam, ne do hlavního chatu. */ chatChannelId?: string; onClose: () => void }) {
   const { me } = useSession();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -126,7 +126,7 @@ export function HandHistory({ tableId, onClose }: { tableId: string; onClose: ()
             </div>
             {detail && (
               <div className="flex gap-2">
-                <ShareHandButton handId={detail.id} />
+                <ShareHandButton handId={detail.id} channelId={chatChannelId} />
                 <Button onClick={onClose}>{t('table.close')}</Button>
               </div>
             )}
