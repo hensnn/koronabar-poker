@@ -1018,3 +1018,16 @@ Provedení návrhu z rozboru výše; majitel výslovně požadoval, aby se vzhle
   - Nic se nezrušilo, jen přeskupilo. Rozdělení do témat je ve schématu (`packages/shared/src/settings/topics.ts`), nové nastavení se zařadí samo podle klíče.
 - Drobnosti: řádek nastavení se na úzkém displeji láme (text „Osobní nastavení / Vrátit…“ už nepřekrývá název); upozornění na čas se přesunula z podskupiny Animace do „Co se u stolu ukazuje“, animace dopadu výhry naopak do Animací.
 - Testy: `packages/shared/src/settings/topics.test.ts` (každé nastavení právě v jednom tématu). Ověřeno na telefonu 375 × 812 i na počítači: úvod, všech sedm témat, hledání, odkaz na nastavení, přepnutí v kartě Rychlé.
+
+### Nastavení u stolu na jednom místě (krok 2 ze 4, 21. 11. 2026)
+- **Majitel potvrdil pokračování a chce totéž i na počítači.**
+- **Ozubené kolo ⚙️ u stolu** otevře okno **Nastavení u stolu** u dolního okraje, stůl nad ním zůstává vidět a hra běží dál:
+  - nejčastější přepínače (`TABLE_QUICK` ve schématu): na telefonu Zvuky hry, Vibrace, Zakrýt moje karty, Upozornění na můj tah; na počítači Zvuky hry, Zakrýt moje karty, Klávesové zkratky, Žetony sázek a potu;
+  - Plánované tahy, automatické odpovědi a Ukazování karet (přesunuto z widgetu O hře);
+  - na telefonu sbalená Velikost prvků na stole a Pořadí widgetů, na počítači tlačítko Panely (rozložení panelů);
+  - odkaz Všechna nastavení (vede do tématu U stolu).
+- **Telefon:** ⚙️ je běžná ikona horní lišty (jde přesunout nebo skrýt v Pořadí widgetů) a je vždy v nabídce ☰. Název v liště je kvůli místu jen blindy (pohár u turnaje je v řádku pod lištou).
+- **Počítač:** jedno ozubené kolo v liště nástrojů; samostatné tlačítko nastavení panelů z lišty zmizelo (je uvnitř okna).
+- **ℹ️ / widget O hře** má už jen informace a akce (Sit out, Nový hráč, Dokoupit, Odejít…) a tlačítko, které okno s nastavením otevře.
+- **☰ na telefonu** má popisky a tři skupiny (Hra, Zobrazení, Další) místo dvanácti tlačítek jen s ikonou; přepínač Vibrace a Pořadí widgetů se přestěhovaly do okna s nastavením.
+- Testy: `topics.test.ts` (rychlé přepínače existují a na daném zařízení dávají smysl). Ověřeno na telefonu 375 × 812 i na počítači: otevření okna z lišty, z ☰ i z O hře, přepnutí hodnoty a její uložení.

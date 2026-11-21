@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, Fragment } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode, Fragment } from 'react';
 import { TablePolls } from './polls';
 import { PollEditor } from './poll-editor';
 import { navigate } from '../router';
@@ -17,13 +17,14 @@ import { Panel, PanelSettingsButton } from '../table/Panel';
 import { MobilePager, MobileScreen, MobileWidgetDrawer } from '../table/MobilePager';
 import { MobileOrderEditor, WIDGET_TITLE_KEY } from '../table/MobileOrderEditor';
 import { MyMoneyDialog } from '../table/MyMoney';
-import { TOOL_ICON, TOOL_IDS, mainIndex, screenLayout, toolScreens, WIDGET_ICON, zoneOf, type MobileWidget, type ToolId } from '../table/mobile-order';
+import { TOOL_ICON, TOOL_IDS, TOOL_TITLE_KEY, mainIndex, screenLayout, toolScreens, WIDGET_ICON, zoneOf, type MobileWidget, type ToolId } from '../table/mobile-order';
 import { TournamentBanner } from '../table/TablePanel';
 import { TableSizeButton, useTableSize } from '../table/size';
 import { MobileBar, MobileScalePanel } from '../table/mobile-ui';
 import { TableWidgetsProvider, useHiddenSides } from '../table/widgets';
 import { Resizable } from '../table/resizable';
 import { HandHistory } from '../table/HandHistory';
+import { TableSettingsModal, useTableSettingsRequest } from '../table/TableSettings';
 import { SoundPalette } from './sounds';
 import { scaledPx, useScaleFactor } from '../scale-lock';
 import { ScaleLockButton } from '../scale-lock-button';
@@ -64,6 +65,9 @@ export function TablePage({ tableId }: { tableId: string }) {
   const [showMoney, setShowMoney] = useState(false);
   const [drawer, setDrawer] = useState<string | null>(null);
   useEscape(drawer !== null, () => setDrawer(null));
+  // Okno „Nastavení u stolu“ (ozubené kolo): otevírá se z lišty, z nabídky ☰ i z widgetu O hře.
+  const [tableSettings, setTableSettings] = useState(false);
+  useTableSettingsRequest(useCallback(() => setTableSettings(true), []));
   const [focus, setFocus] = useState(false);
   const [history, setHistory] = useState(false);
   const hiddenSides = useHiddenSides();
@@ -230,8 +234,8 @@ export function TablePage({ tableId }: { tableId: string }) {
         {!modern && canPause && view && tool(view.paused ? '▶' : '⏸', view.paused ? t('table.resume') : t('table.pause'), () => void togglePause(), { pressed: !!view.paused })}
         {tool(mobile ? '🖥️' : '📱', mobile ? t('table.mobileOff') : t('table.mobileOn'), () => void saveUserSetting('ui.mobileLayout', mobile ? 'off' : 'on', true).catch(() => undefined))}
         {!mobile && <TableSizeButton iconOnly={iconOnly} />}
-        {!modern && <PanelSettingsButton iconOnly={iconOnly} />}
         {!modern && tool('📜', t('table.history'), () => setHistory(true))}
+        {tool('⚙️', t('table.settings.title'), () => setTableSettings(true))}
         {tool(focus ? '⤡' : '⛶', focus ? t('table.fullscreenExit') : t('table.fullscreen'), () => setFocus((v) => !v), { pressed: focus })}
       </>
     );
@@ -245,21 +249,33 @@ export function TablePage({ tableId }: { tableId: string }) {
       {extra.badge ? <span className="absolute -right-1 -top-1 rounded-full bg-accent px-1 text-xs text-on-act">{extra.badge}</span> : null}
     </button>
   );
-  const toolNodes: Record<ToolId, ReactNode> = {
-    history: iconBtn('history', TOOL_ICON.history, t('table.history'), () => setHistory(true)),
-    pause: canPause && view ? iconBtn('pause', view.paused ? '▶' : '⏸', view.paused ? t('table.resume') : t('table.pause'), () => void togglePause(), { pressed: !!view.paused }) : null,
-    chat: channel && zoneOf(order, 'chat') !== 'hidden' ? iconBtn('chat', TOOL_ICON.chat, t('table.chatOpen'), () => goTo('chat'), { badge: channel.unread }) : null,
-    info: iconBtn('info', TOOL_ICON.info, t('table.m.info'), () => goTo('info')),
-    share: !isTournament && features.chat ? <ShareToChat key="share" kind="stul" id={tableId} iconOnly /> : null,
-    money: moneyTool ? iconBtn('money', moneyIcon, t('table.money.open'), () => setShowMoney(true)) : null,
-    settlement: !isTournament ? iconBtn('settlement', TOOL_ICON.settlement, t('table.settlement'), () => setShowSettlement(true)) : null,
-    poll: features.polls && can(me, 'anketa.vytvorit') ? iconBtn('poll', TOOL_ICON.poll, t('polls.tableCreate'), () => setPollOpen(true)) : null,
-    layout: iconBtn('layout', TOOL_ICON.layout, t('table.mobileOff'), () => void saveUserSetting('ui.mobileLayout', 'off', true).catch(() => undefined)),
-    scale: iconBtn('scale', TOOL_ICON.scale, t('table.scale.title'), () => setDrawer('scale')),
-    fullscreen: iconBtn('fullscreen', focus ? '⤡' : TOOL_ICON.fullscreen, focus ? t('table.fullscreenExit') : t('table.fullscreen'), () => setFocus((v) => !v), { pressed: focus }),
-    sound: <SoundMenu key="sound" />,
-    assistant: features.assistant ? <AssistantToolButton key="assistant" iconOnly /> : null,
+  // Jeden popis každého nástroje: z něj se dělá ikona do lišty i řádek s popiskem do nabídky ☰.
+  type ToolDef = { icon: string; label: string; onClick: () => void; pressed?: boolean; badge?: number };
+  const toolDefs: Partial<Record<ToolId, ToolDef>> = {
+    history: { icon: TOOL_ICON.history, label: t('table.history'), onClick: () => setHistory(true) },
+    ...(canPause && view ? { pause: { icon: view.paused ? '▶' : '⏸', label: view.paused ? t('table.resume') : t('table.pause'), onClick: () => void togglePause(), pressed: !!view.paused } } : {}),
+    ...(channel && zoneOf(order, 'chat') !== 'hidden' ? { chat: { icon: TOOL_ICON.chat, label: t('table.chatOpen'), onClick: () => goTo('chat'), badge: channel.unread } } : {}),
+    info: { icon: TOOL_ICON.info, label: t('table.m.info'), onClick: () => goTo('info') },
+    settings: { icon: TOOL_ICON.settings, label: t('table.settings.title'), onClick: () => setTableSettings(true) },
+    ...(moneyTool ? { money: { icon: moneyIcon, label: t('table.money.open'), onClick: () => setShowMoney(true) } } : {}),
+    ...(!isTournament ? { settlement: { icon: TOOL_ICON.settlement, label: t('table.settlement'), onClick: () => setShowSettlement(true) } } : {}),
+    ...(features.polls && can(me, 'anketa.vytvorit') ? { poll: { icon: TOOL_ICON.poll, label: t('polls.tableCreate'), onClick: () => setPollOpen(true) } } : {}),
+    layout: { icon: TOOL_ICON.layout, label: t('table.mobileOff'), onClick: () => void saveUserSetting('ui.mobileLayout', 'off', true).catch(() => undefined) },
+    scale: { icon: TOOL_ICON.scale, label: t('table.scale.title'), onClick: () => setDrawer('scale') },
+    fullscreen: { icon: focus ? '⤡' : TOOL_ICON.fullscreen, label: focus ? t('table.fullscreenExit') : t('table.fullscreen'), onClick: () => setFocus((v) => !v), pressed: focus },
   };
+  // Nástroje s vlastním tlačítkem (sdílení, zvuk, asistent): v liště jen ikona, v nabídce s popiskem.
+  const toolCustom: Partial<Record<ToolId, (iconOnly: boolean) => ReactNode>> = {
+    ...(!isTournament && features.chat ? { share: (iconOnly: boolean) => <ShareToChat key="share" kind="stul" id={tableId} iconOnly={iconOnly} /> } : {}),
+    sound: () => <SoundMenu key="sound" />,
+    ...(features.assistant ? { assistant: (iconOnly: boolean) => <AssistantToolButton key="assistant" iconOnly={iconOnly} /> } : {}),
+  };
+  const toolNodes = Object.fromEntries(
+    TOOL_IDS.map((id) => {
+      const d = toolDefs[id];
+      return [id, d ? iconBtn(id, d.icon, d.label, d.onClick, { pressed: d.pressed, badge: d.badge }) : (toolCustom[id]?.(true) ?? null)];
+    }),
+  ) as Record<ToolId, ReactNode>;
   const widgetIcons = order.icon.filter((id) => id !== 'info' && id !== 'chat');
   const barItems: ReactNode[] = [
     ...(meSitting ? [<Button key="sitin" onClick={() => void tableApi.sitIn(tableId).catch(() => undefined)} title={t('table.sitIn')} aria-label={t('table.sitIn')}>▶ {t('table.sitIn')}</Button>] : []),
@@ -267,11 +283,47 @@ export function TablePage({ tableId }: { tableId: string }) {
     ...TOOL_IDS.filter((id) => toolNodes[id] && toolScreens(order, id).includes(page + 1)).map((id) => toolNodes[id]),
     ...widgetIcons.filter((id) => toolScreens(order, `w:${id}`).includes(page + 1)).map((id) => iconBtn(`w:${id}`, WIDGET_ICON[id], t(WIDGET_TITLE_KEY[id]), () => setDrawer(`w:${id}`))),
   ];
-  // Nabídka ☰: úplná sada nástrojů a widgetů-ikon (co je v liště na obrazovce, je tu také), ať je vždy všechno po ruce.
-  const menuItems: ReactNode[] = [
-    ...(meSitting ? [barItems[0]] : []),
-    ...TOOL_IDS.map((id) => toolNodes[id]).filter(Boolean),
-    ...widgetIcons.map((id) => iconBtn(`m-w:${id}`, WIDGET_ICON[id], t(WIDGET_TITLE_KEY[id]), () => setDrawer(`w:${id}`))),
+  // Nabídka ☰: úplná sada nástrojů a widgetů-ikon, s popisky a po skupinách (co je v liště na obrazovce, je tu také).
+  const menuRow = 'flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-2 text-left';
+  const menuBtn = (key: string, icon: ReactNode, label: string, onClick: () => void, extra: { pressed?: boolean; badge?: number } = {}) => (
+    <button key={key} type="button" className={menuRow} aria-pressed={extra.pressed} onClick={onClick}>
+      <span aria-hidden="true" className="w-6 shrink-0 text-center">
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">{label}</span>
+      {extra.badge ? <span className="rounded-full bg-accent px-1.5 text-xs text-on-act">{extra.badge}</span> : null}
+    </button>
+  );
+  /** Řádek nabídky pro nástroj: akce nabídku zavře (kromě těch, které otevírají jinou zásuvku). */
+  const menuTool = (id: ToolId): ReactNode => {
+    const d = toolDefs[id];
+    if (d)
+      return menuBtn(id, d.icon, d.label, () => {
+        if (id !== 'scale') setDrawer(null);
+        d.onClick();
+      }, { pressed: d.pressed, badge: d.badge });
+    const custom = toolCustom[id];
+    if (!custom) return null;
+    // Vlastní tlačítka si popisek nesou sama (sdílení, asistent); zvuk ho dostane vedle sebe.
+    return id === 'sound' ? (
+      <div key={id} className="flex items-center px-1 gap-2">
+        {custom(true)}
+        <span>{t(TOOL_TITLE_KEY[id])}</span>
+      </div>
+    ) : (
+      <div key={id}>{custom(false)}</div>
+    );
+  };
+  const menuGroups: { id: 'game' | 'view' | 'more'; items: ReactNode[] }[] = [
+    { id: 'game', items: (['history', 'pause', 'money', 'settlement', 'poll', 'share'] as ToolId[]).map(menuTool).filter(Boolean) },
+    {
+      id: 'view',
+      items: [
+        ...(['info', 'chat', 'scale', 'fullscreen', 'layout'] as ToolId[]).map(menuTool).filter(Boolean),
+        ...widgetIcons.map((id) => menuBtn(`m-w:${id}`, WIDGET_ICON[id], t(WIDGET_TITLE_KEY[id]), () => setDrawer(`w:${id}`))),
+      ],
+    },
+    { id: 'more', items: (['settings', 'sound', 'assistant'] as ToolId[]).map(menuTool).filter(Boolean) },
   ];
   return (
     <TableWidgetsProvider view={view} tableId={tableId} inBb={inBb} chat={chatWidget}>
@@ -313,7 +365,7 @@ export function TablePage({ tableId }: { tableId: string }) {
         {modern ? (
           <MobileBar
             backTo={isTournament ? `/turnaj/${tournamentId}` : '/stoly'}
-            title={`${isTournament ? '🏆 ' : ''}${tableInfo ? `${tableInfo.smallBlind}/${tableInfo.bigBlind}` : ''}`}
+            title={tableInfo ? `${tableInfo.smallBlind}/${tableInfo.bigBlind}` : ''}
             items={barItems}
             onMenu={() => setDrawer('menu')}
           />
@@ -416,21 +468,15 @@ export function TablePage({ tableId }: { tableId: string }) {
               <MobileWidgetDrawer id={drawer.slice(2) as MobileWidget} channel={channel} />
             ) : drawer === 'menu' ? (
               <>
-                <div className="flex flex-wrap items-center gap-2">{menuItems}</div>
-                <Button
-                  onClick={() => {
-                    setDrawer(null);
-                    setLayoutEditor(true);
-                  }}
-                >
-                  📱 {t('mobile.order.open')}
-                </Button>
-                <div className="flex flex-wrap items-center gap-3 rounded-md border border-line bg-surface p-2">
-                  <label className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" role="switch" checked={settings.values['ui.vibrate'] !== false} onChange={(e) => void saveUserSetting('ui.vibrate', e.target.checked, true).catch(() => undefined)} />
-                    {t('table.m.vibrate')}
-                  </label>
-                </div>
+                {meSitting && barItems[0]}
+                {menuGroups
+                  .filter((g) => g.items.length > 0)
+                  .map((g) => (
+                    <section key={g.id} className="flex flex-col gap-1">
+                      <h3 className="text-xs font-semibold uppercase text-muted">{t(`table.menu.${g.id}`)}</h3>
+                      {g.items}
+                    </section>
+                  ))}
               </>
             ) : (
               <Panel side="left" hide={['chat']} />
@@ -440,6 +486,20 @@ export function TablePage({ tableId }: { tableId: string }) {
       )}
       {showSettlement && <SettlementDialog tableId={tableId} onClose={() => setShowSettlement(false)} />}
       {showMoney && view && <MyMoneyDialog view={view} tableId={tableId} tournamentId={isTournament ? tournamentId : null} onClose={() => setShowMoney(false)} />}
+      {tableSettings && (
+        <TableSettingsModal
+          info={tableInfo ?? null}
+          tournamentId={isTournament ? tournamentId : null}
+          seatCount={tableInfo?.seatCount ?? seatCountForScale}
+          phone={modern}
+          extra={!modern ? <PanelSettingsButton /> : null}
+          onLayout={() => {
+            setTableSettings(false);
+            setLayoutEditor(true);
+          }}
+          onClose={() => setTableSettings(false)}
+        />
+      )}
       {history && <HandHistory tableId={tableId} chatChannelId={channel?.id} onClose={() => setHistory(false)} />}
     </div>
     </TableWidgetsProvider>

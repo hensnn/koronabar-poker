@@ -41,7 +41,8 @@ import { PlayerCard, seatBounty } from './PlayerCard';
 import { TableFx, useTableNotices, useTournamentFx } from './fx';
 import { useTableFit, useTableSize } from './size';
 import { DealButton, EntryActions, useBounties, useTournamentInfo } from './InfoCard';
-import { NewPlayerChoice, ShowdownPrefs } from './TablePanel';
+import { NewPlayerChoice } from './TablePanel';
+import { openTableSettings } from './TableSettings';
 
 interface Props {
   tableId: string;
@@ -615,7 +616,10 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
                     <span className={(mine.sitOut ?? mine.status === 'sittingOut') ? 'font-semibold text-warning' : ''}>{t('table.sittingOut')}</span>
                   </label>
                   <NewPlayerChoice view={view} onChange={(rule) => void run(table.newPlayerRule(tableId, rule))} />
-                  <ShowdownPrefs info={info} tour={tourInfo} />
+                  {/* Plánované tahy, automatické odpovědi a ukazování karet jsou v okně „Nastavení u stolu“ (ozubené kolo). */}
+                  <button type="button" className="rounded-md border border-line bg-surface px-2 text-xs" onClick={openTableSettings} title={t('table.settings.title')}>
+                    ⚙️ {t('table.settings.title')}
+                  </button>
                 </div>
               )}
               {mine && (
@@ -650,7 +654,10 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
                     <span className={(mine.sitOut ?? mine.status === 'sittingOut') ? 'font-semibold text-warning' : ''}>{t('table.sittingOut')}</span>
                   </label>
                   <NewPlayerChoice view={view} onChange={(rule) => void run(table.newPlayerRule(tableId, rule))} />
-                  <ShowdownPrefs info={info} tour={tourInfo} />
+                  {/* Plánované tahy, automatické odpovědi a ukazování karet jsou v okně „Nastavení u stolu“ (ozubené kolo). */}
+                  <button type="button" className="rounded-md border border-line bg-surface px-2 text-xs" onClick={openTableSettings} title={t('table.settings.title')}>
+                    ⚙️ {t('table.settings.title')}
+                  </button>
                 </div>} />}
       {actionsInline && !modern && (mine || extra) && (
         <div className="rounded-md border border-line bg-surface p-2">

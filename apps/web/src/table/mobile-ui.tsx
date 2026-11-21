@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { SeatView, TableView } from '@kb/game-core';
 import { t } from '@kb/shared';
 import { saveUserSetting, useSettings } from '../settings';
-import { Button, Fold } from '../ui';
+import { Button } from '../ui';
 import { applyMobileGeometry, mobileScale, useLandscapePhone, useMobileOrder } from './mobile';
 import { CardView } from './CardView';
 import { Link } from '../router';
@@ -22,7 +22,7 @@ export function MobileBar({ backTo, title, items, onMenu }: { backTo: string; ti
       <Link to={backTo} className="tk-mbar-btn rounded-md border border-line bg-surface text-center" aria-label={t('table.backToLobby')} title={t('table.backToLobby')}>
         ←
       </Link>
-      <strong className="min-w-0 flex-1 truncate px-1 text-sm">{title}</strong>
+      <strong className="min-w-0 flex-1 truncate text-sm">{title}</strong>
       {items}
       <button className="tk-mbar-btn relative rounded-md border border-line bg-surface" onClick={onMenu} aria-label={t('table.m.menu')} title={t('table.m.menu')}>
         ☰
@@ -106,26 +106,6 @@ export function MobileMid({ view, mine, inBb: _inBb, offset, log, tableId }: { v
     );
   }
   return <div className="tk-mid flex flex-col gap-1.5">{order.s1.map((id) => parts[id])}</div>;
-}
-
-/** Zaškrtávátka v kartě „O hře“: co se na telefonu ukazuje mezi stolem a tlačítky a zda se upozorní na můj tah. */
-export function MobileOptions() {
-  const v = useSettings().values;
-  const row = (key: string, def = true) => (
-    <label key={key} className="flex items-start gap-2 text-sm" title={t(`settings.${key}.help`)}>
-      <input type="checkbox" role="switch" className="mt-1" checked={def ? v[key] !== false : v[key] === true} onChange={(e) => void saveUserSetting(key, e.target.checked, true).catch(() => undefined)} />
-      <span>{t(`settings.${key}.label`)}</span>
-    </label>
-  );
-  return (
-    <Fold title={t('table.m.options')} foldId="stul|zobrazeni-na-telefonu" className="text-sm" small>
-    <div className="flex flex-col gap-1">
-      {row('ui.mobileTurnAlert')}
-      {row('ui.mobileAutoFullscreen', false)}
-      {row('ui.hideMyCards', false)}
-    </div>
-    </Fold>
-  );
 }
 
 /** Rychlá úprava měřítka prvků na stole (📐 v nabídce ☰): náhled je okamžitý, uloží se po puštění posuvníku. */

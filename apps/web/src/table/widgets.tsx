@@ -9,7 +9,7 @@ import { type TournamentInfo, AddonOfferDialog, RebuyDecisionDialog, BountiesBod
 import { defaultLayout, parseLayout, WIDGET_IDS, type Layout, type WidgetId } from './layout';
 import { formatAmount } from './format';
 import { ClockWidget, mmss } from './TablePanel';
-import { InfoSlot, MobileOptions } from './mobile-ui';
+import { InfoSlot } from './mobile-ui';
 import { BestHand } from './BestHand';
 import { useActionLog } from './actions-feed';
 import { PlayersBody } from './PlayersWidget';
@@ -173,7 +173,6 @@ export function TableWidgetsProvider({ view, tableId, inBb, chat, children }: { 
           <InfoBody view={view} tour={tour} tournamentId={tournamentId} inBb={inBb} />
           {mobile && <InfoSlot />}
           {!actionsInline && <div ref={setToolsSlot} />}
-          {mobile && <MobileOptions />}
         </div>
       ),
     },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDefaultRegistry, homeTopics, isLegacyMobileKey, PERSONAL_QUICK, PERSONAL_TOPICS, scopeAllowed, t, topicKeys, topicOf } from '../index.js';
+import { createDefaultRegistry, homeTopics, isLegacyMobileKey, PERSONAL_QUICK, PERSONAL_TOPICS, scopeAllowed, t, TABLE_QUICK, topicKeys, topicOf, usefulOnKind } from '../index.js';
 
 const reg = createDefaultRegistry();
 const personal = reg.all().filter((d) => !d.secret && scopeAllowed(d.scopes, 'user') && !isLegacyMobileKey(d.key));
@@ -40,6 +40,17 @@ describe('témata osobního nastavení', () => {
   it('úvodní obrazovka má šest témat: společná, vlastní zařízení a Pokročilé', () => {
     expect(homeTopics('phone')).toEqual(['table', 'sound', 'notify', 'look', 'phone', 'advanced']);
     expect(homeTopics('desktop')).toEqual(['table', 'sound', 'notify', 'look', 'desktop', 'advanced']);
+  });
+
+  it('rychlé nastavení u stolu: existující osobní přepínače, které na daném zařízení dávají smysl', () => {
+    for (const kind of ['phone', 'desktop'] as const) {
+      expect(TABLE_QUICK[kind].length).toBeGreaterThan(2);
+      for (const k of TABLE_QUICK[kind]) {
+        expect(reg.get(k)?.type, k).toBe('bool');
+        expect(personal.some((d) => d.key === k), k).toBe(true);
+        expect(usefulOnKind(kind, k), `${kind}: ${k}`).toBe(true);
+      }
+    }
   });
 
   it('karta Rychlé obsahuje existující osobní přepínače a každé téma má český název a popis', () => {

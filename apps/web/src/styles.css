@@ -1287,7 +1287,8 @@ label:has(> select) { min-width: 0; max-width: 100%; }
 
 /* ---------- nový mobilní vzhled stolu (data-mobile-modern): stůl, plánované tahy a tlačítka; vše ostatní v zásuvkách ---------- */
 [data-mobile-modern] .tk-mbar { min-height: 2.75rem; }
-[data-mobile-modern] .tk-mbar-btn { min-width: 2.75rem; min-height: 2.75rem; display: inline-flex; align-items: center; justify-content: center; font-size: 1.1rem; }
+/* Šířka o něco menší než výška: do lišty se vejde i ozubené kolo a název (blindy) zůstane čitelný. */
+[data-mobile-modern] .tk-mbar-btn { min-width: 2.55rem; min-height: 2.75rem; display: inline-flex; align-items: center; justify-content: center; font-size: 1.1rem; }
 [data-mobile-modern] .tk-tp-main { overflow: hidden; }
 [data-mobile-modern] .tk-screen { flex: 1; min-height: 0; }
 /* Stůl má stejný tvar jako dosud (osobní tvar oválu ui.mobileTableAspect) a přes celou šířku; stavový řádek a tlačítka jsou přitisknuté ke spodnímu okraji, kam dosáhne palec. */
