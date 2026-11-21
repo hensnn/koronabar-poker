@@ -129,10 +129,9 @@ export function ClockWidget({ tournamentId, timeBank }: { tournamentId: string; 
           {c.nextBreak.inMs !== null
             ? t('tournament.nextBreak.time', {
                 in: mmss(c.paused ? c.nextBreak.inMs : c.nextBreak.inMs - (now - c.fetchedAt)),
-                at: new Date(Date.now() + (c.paused ? c.nextBreak.inMs : c.nextBreak.inMs - (now - c.fetchedAt))).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' }),
                 min: c.nextBreak.minutes,
               })
-            : t('tournament.nextBreak.hands', { level: c.nextBreak.afterLevel, hands: c.nextBreak.handsLeft ?? 0, min: c.nextBreak.minutes })}
+            : t('tournament.nextBreak.hands', { hands: c.nextBreak.handsLeft ?? 0, min: c.nextBreak.minutes })}
         </div>
       )}
       {c.nextLevel && (

@@ -882,3 +882,8 @@ Nová stránka Správa → Zprávy členům: příjemci podle rolí, přihláše
 - **Chyba z praxe:** po zapnutí „Ukázat i skončené“ měl řádek skončeného (a z paměti uvolněného) turnaje jiný buy-in a startovní stack než jeho detail. Řádek četl jen nastavení turnaje bez šablony, takže se ukázaly výchozí hodnoty schématu (buy-in 100, stack 5000).
 - **Oprava:** seznam (`lobby()` v `tournaments.ts`) skládá nastavení stejně jako detail (šablona + nastavení turnaje, `resolveArchived`) a buy-in s poplatkem bere ze skutečných plateb (`entryTerms`), stejně jako karta Informace. Týká se i počtu míst a štítku Živá hra.
 - Test: `tournaments.test.ts` (widget Informace) nově porovnává i řádek seznamu před uvolněním z paměti a po něm. Ověřeno, že starou chybu chytí. V dev datech sedí seznam s detailem u všech 58 skončených a zrušených turnajů.
+
+### Hodiny turnaje: stručnější oznámení přestávky (21. 11. 2026)
+- **Z praxe:** rámeček s plánovanou přestávkou ve widgetu Hodiny turnaje byl zbytečně dlouhý („☕ Přestávka za 12:34 (kolem 20:15), potrvá 10 min“).
+- **Nově:** „Pauza za 12:34 (10 min)“, u levelů podle hand „Pauza za 27 hand (10 min)“. Odhad hodiny, kdy přestávka začne, a číslo levelu z textu vypadly. Zvýraznění rámečku (vyplněný, když přestávka přijde po právě hraném levelu) zůstává.
+- Texty `tournament.nextBreak.time` a `tournament.nextBreak.hands`, popis v `NAVOD-HRA.md`. Ověřeno u stolu běžícího zkušebního turnaje.
