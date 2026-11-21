@@ -166,6 +166,10 @@ export interface TournamentTable {
   addTournamentChips(userId: string, chips: number): void;
   removeTournamentPlayer(userId: string): void;
   chipsOf(userId: string): number | null;
+  /** Žetony tak, jak je stůl dosud ukázal (při skrytém výsledku all-inu stack před handou). Bez metody platí `chipsOf`. */
+  publicChipsOf?(userId: string): number | null;
+  /** Dohrává se handa, jejíž výsledek stůl ještě neukázal? */
+  outcomeHidden?(): boolean;
   /** Je hráč připojený? (null = neznámo) */
   isConnected?(userId: string): boolean | null;
   /** Je volné místo pro dalšího hráče (včetně možnosti otevřít další stůl)? Bez metody se počítá z `playersSeated`. */
@@ -441,10 +445,18 @@ export class Tournament {
     return this.deps.money.pool(this.deps.id);
   }
 
+  /**
+   * Žetony hráče pro všechno, co odchází ven (pořadí, podklady dohody): jen to, co stůl už ukázal. Při dokládání karet po
+   * all-inu tak pořadí neprozradí výsledek dřív než karty.
+   */
+  private shownChips(userId: string): number {
+    return (this.table?.publicChipsOf ? this.table.publicChipsOf(userId) : this.table?.chipsOf(userId)) ?? 0;
+  }
+
   /** Pořadí od vítěze: po skončení konečné, za běhu odhad (podle žetonů a pořadí vypadnutí). */
   standings(): { userId: string; name: string; chips: number | null; place: number; status: PlayerStatus }[] {
     const alive = this.alive()
-      .map((p) => ({ p, chips: this.table?.chipsOf(p.userId) ?? 0 }))
+      .map((p) => ({ p, chips: this.shownChips(p.userId) }))
       .sort((a, b) => b.chips - a.chips);
     const out: { userId: string; name: string; chips: number | null; place: number; status: PlayerStatus }[] = alive.map((a, i) => ({ userId: a.p.userId, name: a.p.name, chips: a.chips, place: i + 1, status: a.p.status }));
     const gone = [...this.st.eliminations].reverse();
@@ -874,8 +886,8 @@ export class Tournament {
       return;
     }
     if (e.type === 'handEnd') {
-      // The hand changed the chips: a deal proposal counted from the chips before it is outdated.
-      this.dropStaleDeal();
+      // (A deal proposal outdated by this hand is dropped at `handFinished` and on the next vote: at this moment the
+      // table still reports the chips of the running hand.)
       const s = this.deps.settings();
       if (s['tournament.levelMode'] === 'hands' && !this.st.onBreak && opts.lead !== false) {
         this.st.handsInLevel++;
@@ -1474,6 +1486,9 @@ export class Tournament {
     if (this.st.deal) return 'DEAL_DONE';
     const alive = this.alive();
     if (alive.length < 2 || alive.length > num(s, 'tournament.dealMaxPlayers') || alive.some((p) => p.status !== 'playing')) return 'DEAL_PLAYERS';
+    // While the result of an all-in hand is still hidden at the table, no deal: the amounts would be counted from chips the
+    // players have not seen yet. The same code covers both cases, so the answer itself does not give the outcome away.
+    if (this.table?.outcomeHidden?.()) return 'DEAL_BUST_PENDING';
     // A player who lost all chips stays "playing" until the bust is processed at the hand boundary (runout, showdown, result
     // pause). Until then nobody may propose a deal: the busted player would propose it or be counted in as a participant.
     if (alive.some((p) => this.pendingBust(p))) return 'DEAL_BUST_PENDING';
@@ -1494,7 +1509,7 @@ export class Tournament {
     const s = this.deps.settings();
     const blocked = this.dealBlocker();
     const alive = this.alive().filter((p) => p.status === 'playing');
-    const participants = alive.map((p) => ({ userId: p.userId, name: p.name, chips: this.table?.chipsOf(p.userId) ?? 0 }));
+    const participants = alive.map((p) => ({ userId: p.userId, name: p.name, chips: this.shownChips(p.userId) }));
     const table = this.payoutTable();
     const k = participants.length;
     const total = table.slice(0, k).reduce((a, b) => a + b, 0);
@@ -1571,6 +1586,9 @@ export class Tournament {
    * chips the amounts were computed from. Once a hand changes the chips (or busts somebody), the proposal is outdated.
    */
   private dealStale(v: VoteState): boolean {
+    // Cards are being run out after an all-in: the players already see who is ahead, so agreeing now would be agreeing
+    // with knowledge of the outcome. The proposal is void whatever the result (and the answer does not reveal it).
+    if (this.table?.outcomeHidden?.()) return true;
     const chips = (v.payload as DealPayload).chips;
     return v.voters.some((u) => {
       const p = this.rec(u);

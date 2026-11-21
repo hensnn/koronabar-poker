@@ -7,6 +7,10 @@ export interface SetTable {
   addTournamentChips(userId: string, chips: number): void;
   removeTournamentPlayer(userId: string): void;
   chipsOf(userId: string): number | null;
+  /** Chips as the table has shown them so far (start-of-hand stack while an all-in result is still hidden). */
+  publicChipsOf?(userId: string): number | null;
+  /** Is a finished hand still hiding its result (cards being run out)? */
+  outcomeHidden?(): boolean;
   isConnected?(userId: string): boolean | null;
   hold(fresh?: boolean): void;
   release(): void;
@@ -206,6 +210,16 @@ export class TournamentTableSet implements TournamentTable {
 
   chipsOf(userId: string): number | null {
     return this.find(userId)?.table.chipsOf(userId) ?? null;
+  }
+
+  publicChipsOf(userId: string): number | null {
+    const t = this.find(userId)?.table;
+    return (t?.publicChipsOf ? t.publicChipsOf(userId) : t?.chipsOf(userId)) ?? null;
+  }
+
+  /** Některý stůl turnaje dohrává handu, jejíž výsledek ještě neukázal. */
+  outcomeHidden(): boolean {
+    return this.tables.some((t) => t.table.outcomeHidden?.() === true);
   }
 
   hold(fresh?: boolean): void {

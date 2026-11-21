@@ -373,6 +373,28 @@ export class TableActor {
     return (p ? p.stack + p.invested + p.dead : this.currentChips(e)) + e.pendingChips;
   }
 
+  /**
+   * Je výsledek dohrané handy u stolu ještě skrytý? Po all-inu už engine ví, kdo vyhrál, ale stůl karty teprve dokládá
+   * (případně se nejdřív hlasuje o run it twice). Dokud nejsou vidět výherci, nesmí výsledek prozradit nic mimo stůl.
+   */
+  outcomeHidden(): boolean {
+    return (this.phase === 'runout' || (this.phase === 'pause' && this.settling)) && !this.reveal.winners;
+  }
+
+  /**
+   * Žetony hráče tak, jak je stůl dosud ukázal (pro pořadí turnaje a dohodu): dokud je výsledek handy skrytý, je to stack,
+   * se kterým hráč do handy šel. Vnitřní logika (vyřazení, vyvažování stolů) dál používá skutečný stav z `chipsOf`.
+   */
+  publicChipsOf(userId: string): number | null {
+    const e = this.seats.get(userId);
+    if (!e) return null;
+    const start = this.outcomeHidden() ? this.startStacks.get(userId) : undefined;
+    if (start === undefined) return this.chipsOf(userId);
+    // chips bought during the hand (rebuy, add-on) are known to everybody; the correction for several runs is part of
+    // the hidden result
+    return start + e.pendingChips - (this.runDeltas.get(userId) ?? 0);
+  }
+
   /** Pozastaví rozdávání dalších hand (přestávka, pauza). Rozehraná handa se dohraje. */
   hold(fresh = false): void {
     // `fresh`: odpočet minimální doby před „Jsem ready“ se počítá znovu od teď (přestávka začala až po dohrání handy, hold platil už dřív).
@@ -936,6 +958,10 @@ export class TableActor {
 
   private scheduleNextHand(force = false, minDelayMs = 0): void {
     if (this.phase !== 'idle' && this.phase !== 'pause') return;
+    // The result of the hand is still on display (showdown, players choosing show/muck): the hand is not settled yet, and
+    // `finishHand` plans the next one itself. Planning it now (a table released from a pause, a player sitting in) would
+    // deal the next hand before the rake, bonuses and `handFinished` of this one.
+    if (this.settling) return;
     if (this.inBoundary) {
       this.scheduleAfterBoundary = true;
       return;
@@ -1549,7 +1575,10 @@ export class TableActor {
     this.choice = null;
     const plan = showdown && !runoutEarly ? this.planShowdown(h, s) : null;
     if (plan) this.mucked = plan.mucked;
+    let endEmitted = false;
     const emitEnd = (): void => {
+      if (endEmitted) return;
+      endEmitted = true;
       this.opt.onEvent?.({
         type: 'handEnd',
         handId: h.handId,
@@ -1578,7 +1607,9 @@ export class TableActor {
       });
     };
     if (!plan || plan.deciding.size === 0) {
-      emitEnd();
+      // All-in with cards still to come: the result (chat at the table, hand history, sounds, integrations) leaves the
+      // table only when the table itself shows the winners, otherwise it would give the outcome away before the cards.
+      if (!runoutEarly) emitEnd();
       this.announceMucks(h);
     }
     if (showdown) this.pipeline.run('onShowdown', this.moduleCtx(), h);
@@ -1587,6 +1618,7 @@ export class TableActor {
     const runout = showdown && remaining > 0 && pre !== null && this.wasRunout(pre);
     this.phase = runout ? 'runout' : 'pause';
     this.settling = true;
+    if (!runout && (!plan || plan.deciding.size === 0)) emitEnd();
 
     let t = 0;
     const at = (delay: number, fn: () => void) => {
@@ -1630,6 +1662,7 @@ export class TableActor {
         at(step(num(s, 'time.showdownMs')), () => {
           this.reveal = { boardCards: h.board.length, holeCards: true, winners: true, runs: multi.length };
           this.phase = 'pause';
+          emitEnd();
           this.changed();
         });
       } else {
@@ -1637,6 +1670,7 @@ export class TableActor {
           this.reveal = { boardCards: h.board.length, holeCards: true, winners: true };
           this.oddsCache = null;
           this.phase = 'pause';
+          emitEnd();
           this.changed();
         });
       }

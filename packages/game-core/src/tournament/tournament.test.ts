@@ -1203,6 +1203,64 @@ describe('turnaj: dohoda (deal)', { timeout: 300_000 }, () => {
     expect(checked).toBeGreaterThan(2);
   });
 
+  // All-in with cards still to come: the engine already knows the result, the table shows it a few seconds later. Until
+  // then the standings, the deal dialog and the answers of the server must look as they did before the hand.
+  it('při dokládání karet po all-inu turnaj neprozradí výsledek: pořadí i podklady dohody ukazují žetony před handou', async () => {
+    let checked = 0;
+    let wouldLeak = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const h = started(SLOW, 4, seed);
+      let before: Record<string, number | null> = {};
+      const hidden = await playUntil(h, seed + 300, () => {
+        if (h.table.currentPhase() === 'hand') before = Object.fromEntries(h.users.map((u) => [u, h.table.chipsOf(u)]));
+        return h.table.outcomeHidden();
+      });
+      if (!hidden) continue;
+      checked++;
+      expect(h.table.viewFor(null).winners).toBeNull();
+      const playing = h.tour.state().players.filter((p) => p.status === 'playing').map((p) => p.userId);
+      if (playing.some((u) => h.table.chipsOf(u) !== before[u])) wouldLeak++;
+      for (const row of h.tour.standings()) if (playing.includes(row.userId)) expect(row.chips, `seed ${seed} ${row.userId}`).toBe(before[row.userId]);
+      for (const row of h.tour.dealOptions('u1').participants) expect(row.chips, `seed ${seed} ${row.userId}`).toBe(before[row.userId]);
+      // the same answer whoever is winning, so the refusal itself tells nothing
+      expect(h.tour.dealBlocker()).toBe('DEAL_BUST_PENDING');
+      for (const u of playing) expect(() => h.tour.proposeDeal(u, { method: 'equal' })).toThrow(/DEAL_BUST_PENDING/);
+    }
+    expect(checked).toBeGreaterThan(3);
+    expect(wouldLeak).toBeGreaterThan(2);
+  });
+
+  it('při dokládání karet už nejde dohlasovat dřívější návrh dohody (hráči vidí, kdo vede)', async () => {
+    let checked = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const h = started(SLOW, 4, seed);
+      h.tour.proposeDeal('u1', { method: 'equal' });
+      h.tour.voteDeal('u2', true);
+      const hidden = await playUntil(h, seed + 300, () => h.table.outcomeHidden() || h.tour.dealOptions('u1').vote?.status !== 'open', 4000);
+      if (!hidden || !h.table.outcomeHidden() || h.tour.dealOptions('u1').vote?.status !== 'open') continue;
+      checked++;
+      expect(() => h.tour.voteDeal('u3', true)).toThrow(/DEAL_STALE/);
+      expect(h.tour.dealOptions('u1').vote!.status).toBe('cancelled');
+      expect(h.tour.state().deal).toBeUndefined();
+    }
+    expect(checked).toBeGreaterThan(1);
+  });
+
+  // At `handEnd` the table still reports the chips of the running hand (stack plus what went into the pot, although the
+  // pot is already paid out), so judging the proposal there cancelled it even when the hand changed nothing (split pot).
+  it('konec handy sám návrh dohody neruší; rozhoduje až stav po úplném dohrání handy', () => {
+    const h = started(SLOW);
+    h.tour.proposeDeal('u1', { method: 'equal' });
+    const real = h.table.chipsOf.bind(h.table);
+    (h.table as unknown as { chipsOf: (u: string) => number | null }).chipsOf = (u) => (real(u) ?? 0) + 40;
+    h.tour.onTableEvent({ type: 'handEnd', handId: 'x', board: [], winners: [], showdown: true, record: {} } as never);
+    (h.table as unknown as { chipsOf: (u: string) => number | null }).chipsOf = real;
+    expect(h.tour.dealOptions('u1').vote!.status).toBe('open');
+    h.tour.onTableEvent({ type: 'handFinished', handId: 'x' } as never);
+    expect(h.tour.dealOptions('u1').vote!.status).toBe('open');
+    expect(h.events.some((e) => e.type === 'dealOutdated')).toBe(false);
+  });
+
   it('dohoda přijatá během téže handy (žetony se nezměnily) platí', async () => {
     const h = started(SLOW);
     await playUntil(h, 5, () => h.table.currentPhase() === 'hand');
