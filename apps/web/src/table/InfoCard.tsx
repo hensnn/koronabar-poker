@@ -39,6 +39,8 @@ export interface TournamentInfo {
   reentry: { enabled: boolean };
   standings: { userId: string; name?: string; decideUntil?: number | null; decideFrozen?: boolean; place: number; chips: number | null; status: string; entries?: number; rebuys?: number; addon?: boolean; head?: number | null; bounty?: number }[];
   deal: { enabled: boolean; open: boolean; done: unknown | null };
+  /** Co smí přihlášený s turnajem dělat (správa = zakladatel, ředitel, správce). */
+  can?: { manage: boolean };
 }
 
 const chip = 'rounded-md border border-line bg-surface px-1.5 py-0.5 text-xs';
@@ -292,12 +294,21 @@ export function BountiesBody({ view, tour, tournamentId }: { view: TableView; to
   );
 }
 
+/**
+ * Smí hráč tlačítko dohody použít? Navrhovat smí jen ten, kdo v turnaji ještě hraje (nebo ho řídí); vyřazený hráč a divák ne.
+ * Rozjednané hlasování si smí prohlédnout každý u stolu. Rozhoduje server, tady jde jen o to, aby tlačítko nic neslibovalo.
+ */
+export function dealButtonActive(tour: Pick<TournamentInfo, 'status' | 'deal' | 'me' | 'can'>): boolean {
+  if (tour.status !== 'running' || tour.deal.done) return false;
+  return tour.deal.open || tour.me.status === 'playing' || !!tour.can?.manage;
+}
+
 /** Tlačítko pro návrh dohody (turnaj, který běží, má dohodu povolenou a žádná ještě neproběhla); otevře okno s dohodou. */
 export function DealButton({ tour, tournamentId }: { tour: TournamentInfo | null; tournamentId: string | null }) {
   const [open, setOpen] = useState(false);
   if (!tournamentId || !tour || !tour.deal.enabled) return null;
   // Tlačítko je v turnaji s dohodou stále na místě; jde použít, jen když turnaj běží a dohoda ještě neproběhla.
-  const active = tour.status === 'running' && !tour.deal.done;
+  const active = dealButtonActive(tour);
   return (
     <>
       <button className={active ? actionToneSm.special : actionOffSm} disabled={!active} onClick={() => setOpen(true)}>

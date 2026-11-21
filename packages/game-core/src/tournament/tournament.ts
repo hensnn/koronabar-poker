@@ -30,6 +30,8 @@ export type TournamentErrorCode =
   | 'DEAL_ACTIVE'
   | 'DEAL_COOLDOWN'
   | 'DEAL_DONE'
+  | 'DEAL_BUST_PENDING'
+  | 'DEAL_STALE'
   | 'DEAL_INVALID'
   | 'NOT_VOTER'
   | 'NO_VOTE';
@@ -153,6 +155,8 @@ export type TournamentEvent =
   | { type: 'dealProposed'; method: DealMethod }
   | { type: 'dealAccepted'; method: DealMethod; keep: number }
   | { type: 'dealRejected' }
+  /** An open deal proposal was cancelled because the chips changed since it was counted. */
+  | { type: 'dealOutdated' }
   | { type: 'finished'; results: NonNullable<TournamentState['results']> }
   | { type: 'cancelled' };
 
@@ -863,12 +867,15 @@ export class Tournament {
     if (e.type === 'handFinished') {
       // Handa je úplně dohraná (i dokládání boardu a čas na ukázání karet): až teď smí začít přestávka a nabídka add-onu.
       this.liveHands.delete(e.handId);
+      this.dropStaleDeal();
       this.afterHandsDone();
       this.save();
       this.deps.onChange?.();
       return;
     }
     if (e.type === 'handEnd') {
+      // The hand changed the chips: a deal proposal counted from the chips before it is outdated.
+      this.dropStaleDeal();
       const s = this.deps.settings();
       if (s['tournament.levelMode'] === 'hands' && !this.st.onBreak && opts.lead !== false) {
         this.st.handsInLevel++;
@@ -922,6 +929,8 @@ export class Tournament {
     if (!p || p.status !== 'playing') return;
     if (this.canRebuyNow(p, true) || this.canReenterNow(p, true)) {
       p.status = 'deciding';
+      // The set of players in the game changed (same as an elimination): an open deal vote no longer applies.
+      this.voting.cancelAll('deal');
       // Nabídka add-onu už mohla začít dřív, než se vypadnutí zpracovalo: add-on se hráči nabídne až po rozhodnutí o rebuy.
       this.queueAddonAfterDecision(p);
       this.armDecision(p);
@@ -1465,6 +1474,9 @@ export class Tournament {
     if (this.st.deal) return 'DEAL_DONE';
     const alive = this.alive();
     if (alive.length < 2 || alive.length > num(s, 'tournament.dealMaxPlayers') || alive.some((p) => p.status !== 'playing')) return 'DEAL_PLAYERS';
+    // A player who lost all chips stays "playing" until the bust is processed at the hand boundary (runout, showdown, result
+    // pause). Until then nobody may propose a deal: the busted player would propose it or be counted in as a participant.
+    if (alive.some((p) => this.pendingBust(p))) return 'DEAL_BUST_PENDING';
     const rebuyOpen = !!s['tournament.rebuyEnabled'] && this.levelNumber() <= num(s, 'tournament.rebuyUntilLevel');
     const addonOpen = !!s['tournament.addonEnabled'] && this.levelNumber() <= num(s, 'tournament.addonUntilLevel');
     // The one-off add-on offer opens only after its last level ended: while anybody can still buy through it (or it is
@@ -1528,7 +1540,7 @@ export class Tournament {
     const s = this.deps.settings();
     if (proposerId !== null) {
       const me = this.rec(proposerId);
-      if (!me || me.status !== 'playing') throw new TournamentError('FORBIDDEN');
+      if (!me || me.status !== 'playing' || this.pendingBust(me)) throw new TournamentError('FORBIDDEN');
     }
     if (!this.dealMethods().includes(input.method)) throw new TournamentError('DEAL_INVALID', { reason: 'method' });
     const opt = this.dealOptions();
@@ -1554,9 +1566,35 @@ export class Tournament {
     return vote;
   }
 
+  /**
+   * An open deal proposal is only valid for the situation it was counted from: every voter still plays and has exactly the
+   * chips the amounts were computed from. Once a hand changes the chips (or busts somebody), the proposal is outdated.
+   */
+  private dealStale(v: VoteState): boolean {
+    const chips = (v.payload as DealPayload).chips;
+    return v.voters.some((u) => {
+      const p = this.rec(u);
+      return !p || p.status !== 'playing' || (this.table?.chipsOf(u) ?? 0) !== (chips[u] ?? 0);
+    });
+  }
+
+  /** Cancels an open deal vote that no longer matches the chips at the table. Returns true when it did. */
+  private dropStaleDeal(): boolean {
+    const v = this.voting.active('deal');
+    if (!v || !this.dealStale(v)) return false;
+    this.voting.cancelAll('deal');
+    this.deps.onEvent?.({ type: 'dealOutdated' });
+    return true;
+  }
+
   voteDeal(userId: string, yes: boolean): void {
     const v = this.voting.active('deal');
     if (!v) throw new TournamentError('NO_VOTE');
+    // Nobody may wait for the outcome of a hand and agree only afterwards: a vote on outdated chips cancels the proposal.
+    if (this.dropStaleDeal()) {
+      this.save();
+      throw new TournamentError('DEAL_STALE');
+    }
     try {
       this.voting.vote(v.id, userId, yes);
     } catch (e) {

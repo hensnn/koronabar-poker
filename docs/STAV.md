@@ -909,3 +909,15 @@ Nová stránka Správa → Zprávy členům: příjemci podle rolí, přihláše
   4. Plán vázaný na handu, ve které už hráč na tah nepřijde (vypršel čas a složilo ho to), se ruší hned.
 - Testy: `plan.test.ts` (jednotlivé situace) a `plan-live.test.ts` (skutečné hry v no-limit, pot-limit, fixed-limit a se straddle: každý nabízený tah jde na tahu provést, Check se nabízí právě když je zadarmo, částka Callu sedí se stolem a hráč nepřijde na tah v handě, kterou nabídka označila za skončenou). Ověřeno u stolu zkušebního turnaje se dvěma boty.
 - Nechal jsem beze změny: Fold se nabízí, i když je check zadarmo (stejně jako akční tlačítko Fold); kdo ho nechce, vypne si ho v nastavení plánovaných tahů.
+
+### Dohoda: kdo ji smí navrhnout a kdy platí (21. 11. 2026)
+- **Z praxe:** vypadalo to, že dohodu mohl navrhnout vyřazený hráč. Prověřeny všechny cesty (návrh, hlasování, zrušení, uzavření) na serveru i tlačítka v aplikaci.
+- **Potvrzená chyba (opraveno):** hráč, který v handě přišel o všechny žetony, je až do zpracování vyřazení (dokládání karet, showdown, ukázání výsledku, tedy řadu sekund) veden jako hrající. V té době mohl dohodu navrhnout a počítal se mezi účastníky; u dělení rovným dílem by dostal plný podíl, kdyby ostatní odsouhlasili. Teď v té chvíli dohodu nenavrhne nikdo (`DEAL_BUST_PENDING`, hláška „…až se handa dohraje a vyřazení se zapíše“).
+- **Další opravy z prověrky:**
+  1. **Návrh platí jen pro žetony, ze kterých se počítal.** Dřív šlo počkat na výsledek handy a souhlasit až potom (částky zůstaly spočítané ze starých žetonů, ostatní už měli odhlasováno). Teď se návrh zruší, jakmile handa žetony změní, a pokus dohlasovat skončí chybou `DEAL_STALE`; do chatu jde zpráva, že lze navrhnout znovu. Dohoda odhlasovaná během téže handy platí dál.
+  2. **Hráč, který vypadl a rozhoduje se o rebuy,** zruší rozjednané hlasování (dřív v něm zůstal a mohl hlasovat).
+  3. **Tlačítko „Navrhnout dohodu“ u stolu** bylo aktivní i pro vyřazené hráče (server je sice odmítl, ale tlačítko slibovalo opak). Teď ho použije jen hráč ve hře nebo ten, kdo turnaj řídí; rozjednané hlasování si otevře každý u stolu.
+- **Co bylo v pořádku:** vyřazený hráč (stav „out“) ani cizí člověk dohodu na serveru nenavrhne a nehlasuje; vyřazení během hlasování návrh ruší; platba (rebuy, add-on, pozdní registrace) návrh ruší; dohoda vyžaduje souhlas všech zbývajících hráčů.
+- **Ponecháno k rozhodnutí majitele:** dohodu smí navrhnout i organizátor (zakladatel, ředitel, správce), a to i když sám z turnaje vypadl. Jeho návrh nemá automatický souhlas a platí jen se souhlasem všech zbývajících hráčů.
+- **Samostatný nález mimo dohodu (neopraveno, k řešení):** při dokládání karet po all-inu ukazuje přehled turnaje (pořadí se žetony, okno dohody) žetony už podle výsledku handy, i když karty u stolu ještě nejsou otočené. Kdo se podívá, zná výsledek o pár sekund dřív.
+- Testy: `tournament.test.ts` (hráč bez žetonů před zpracováním vyřazení, vyřazený hráč, zastaralý návrh, dohoda během téže handy, rozhodování o rebuy), `deal-button.test.ts` (tlačítko u stolu).

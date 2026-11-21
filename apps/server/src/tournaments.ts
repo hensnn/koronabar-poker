@@ -135,6 +135,8 @@ export function tournamentChatText(e: TournamentEvent): string | null {
       return t('chat.sys.tDealAccepted', { method: t(`deal.method.${e.method}`) });
     case 'dealRejected':
       return t('chat.sys.tDealRejected');
+    case 'dealOutdated':
+      return t('chat.sys.tDealOutdated');
     case 'knockout':
       return t(e.secret ? 'chat.sys.tKnockoutSecret' : 'chat.sys.tKnockout', { killer: e.by.join(', '), victim: e.victim, amount: e.amount });
     case 'rebuy':

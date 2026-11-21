@@ -1126,6 +1126,111 @@ describe('turnaj: dohoda (deal)', { timeout: 300_000 }, () => {
     expect(() => started().tour.proposeDeal('nobody', { method: 'equal' })).toThrow(/FORBIDDEN/);
   });
 
+  /** Hraje náhodně, dokud podmínka neplatí (nebo turnaj neskončí); vrací, zda nastala. */
+  const playUntil = async (h: Harness, seed: number, done: () => boolean, max = 40_000) => {
+    const rnd = seededRandom(seed);
+    for (let i = 0; i < max && h.tour.state().status === 'running'; i++) {
+      if (done()) return true;
+      const v = h.table.viewFor(null);
+      if (h.table.currentPhase() === 'hand' && v.actingSeat !== null) {
+        const p = v.seats.find((x) => x.seat === v.actingSeat)!;
+        const legal = h.table.viewFor(p.playerId).legal;
+        if (legal) h.table.act(p.playerId, randomLegalAction(legal, rnd));
+      }
+      h.clock.advance(100);
+      await Promise.resolve();
+    }
+    return done();
+  };
+  /** Hráč, který v handě přišel o všechno, ale jeho vyřazení se ještě nezpracovalo (dokládání karet, ukázání výsledku). */
+  const bustedButPlaying = (h: Harness) => h.tour.state().players.find((p) => p.status === 'playing' && h.table.chipsOf(p.userId) === 0)?.userId ?? null;
+  const SLOW = { 'time.betweenHandsMs': 3000, 'time.showdownMs': 3000, 'time.potToWinnerMs': 1000 };
+
+  // Reported from play: a player who had just lost all chips could still propose a deal, because the bust is only processed
+  // at the hand boundary (after the runout and the result pause).
+  it('hráč bez žetonů, jehož vyřazení se teprve zpracuje, dohodu nenavrhne a nikdo ji s ním nenavrhne', async () => {
+    let checked = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const h = started(SLOW, 4, seed);
+      if (!(await playUntil(h, seed + 100, () => bustedButPlaying(h) !== null))) continue;
+      const loser = bustedButPlaying(h)!;
+      const other = h.users.find((u) => u !== loser && (h.table.chipsOf(u) ?? 0) > 0)!;
+      checked++;
+      expect(h.tour.dealBlocker()).toBe('DEAL_BUST_PENDING');
+      expect(h.tour.dealOptions(loser).blocked).toBe('DEAL_BUST_PENDING');
+      expect(() => h.tour.proposeDeal(loser, { method: 'equal' })).toThrow(/DEAL_BUST_PENDING/);
+      expect(() => h.tour.proposeDeal(other, { method: 'equal' })).toThrow(/DEAL_BUST_PENDING/);
+      expect(() => h.tour.proposeDeal(null, { method: 'equal' })).toThrow(/DEAL_BUST_PENDING/);
+      expect(h.tour.dealOptions(loser).vote).toBeNull();
+    }
+    expect(checked).toBeGreaterThan(2);
+  });
+
+  it('vyřazený hráč dohodu nenavrhne ani o ní nehlasuje', () => {
+    const h = started();
+    h.tour.onTableEvent({ type: 'bust', players: [{ userId: 'u4', startStack: 100 }], hand: [] } as never);
+    expect(h.tour.state().players.find((p) => p.userId === 'u4')!.status).toBe('out');
+    expect(() => h.tour.proposeDeal('u4', { method: 'equal' })).toThrow(/FORBIDDEN/);
+    h.tour.proposeDeal('u1', { method: 'equal' });
+    expect(h.tour.dealOptions('u4').vote!.voters.map((v) => v.userId)).toEqual(['u1', 'u2', 'u3']);
+    expect(h.tour.dealOptions('u4').vote!.canVote).toBe(false);
+    expect(() => h.tour.voteDeal('u4', true)).toThrow(/NOT_VOTER/);
+    expect(h.tour.dealOptions('u1').vote!.status).toBe('open');
+  });
+
+  // Nobody may wait for the result of a hand and agree only when it went badly: the amounts were counted from the chips
+  // at the time of the proposal, so once a hand changes them the proposal is void.
+  it('návrh dohody platí jen pro žetony, ze kterých se počítal: po handě, která je změní, se zruší a nejde dohlasovat', async () => {
+    let checked = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const h = started(SLOW, 4, seed);
+      const before = Object.fromEntries(h.users.map((u) => [u, h.table.chipsOf(u)]));
+      h.tour.proposeDeal('u1', { method: 'equal' });
+      h.tour.voteDeal('u2', true);
+      h.tour.voteDeal('u3', true);
+      // u4 waits for the result of the hand
+      const changed = await playUntil(h, seed + 200, () => h.users.some((u) => h.table.chipsOf(u) !== before[u]) || h.tour.dealOptions('u1').vote?.status !== 'open', 4000);
+      if (!changed || h.tour.state().status !== 'running') continue;
+      checked++;
+      const voteNow = h.tour.dealOptions('u4').vote!;
+      if (voteNow.status === 'open') expect(() => h.tour.voteDeal('u4', true)).toThrow(/DEAL_STALE/);
+      else expect(() => h.tour.voteDeal('u4', true)).toThrow(/NO_VOTE/);
+      expect(h.tour.dealOptions('u4').vote!.status).toBe('cancelled');
+      expect(h.tour.state().deal).toBeUndefined();
+      expect(h.tour.state().status).toBe('running');
+      expect(h.events.some((e) => e.type === 'dealOutdated') || h.tour.state().eliminations.length > 0).toBe(true);
+    }
+    expect(checked).toBeGreaterThan(2);
+  });
+
+  it('dohoda přijatá během téže handy (žetony se nezměnily) platí', async () => {
+    const h = started(SLOW);
+    await playUntil(h, 5, () => h.table.currentPhase() === 'hand');
+    h.tour.proposeDeal('u1', { method: 'equal' });
+    voteAll(h);
+    await Promise.resolve();
+    expect(h.tour.state().status).toBe('finished');
+    expect(h.tour.state().results!.map((r) => r.payout)).toEqual([100, 100, 100, 100]);
+    expect(h.ledger.totalIsZero(allAccounts(h))).toBe(true);
+  });
+
+  it('hráč, který vypadl a rozhoduje se o rebuy, zruší rozjednané hlasování a hlasovat nesmí', () => {
+    const h = started({ 'tournament.rebuyEnabled': true, 'tournament.rebuyUntilLevel': 1, 'tournament.rebuyWhen': 'busted', 'tournament.breakEveryLevels': 0 });
+    // the level moves on while the hand from level 1 is still being played: rebuy is closed for new hands (a deal may be
+    // proposed), but whoever busts in that hand still decides by the level the hand was played in
+    for (let i = 0; i < 200 && h.tour.levelNumber() < 2; i++) h.clock.advance(1000);
+    expect(h.tour.levelNumber()).toBe(2);
+    (h.tour as unknown as { playedLevel: Map<string, number> }).playedLevel.set('u2', 1);
+    expect(h.tour.dealBlocker()).toBeNull();
+    h.tour.proposeDeal('u1', { method: 'equal' });
+    expect(h.tour.dealOptions('u1').vote!.status).toBe('open');
+    h.tour.onTableEvent({ type: 'bust', players: [{ userId: 'u2', startStack: 100 }], hand: [] } as never);
+    expect(h.tour.state().players.find((p) => p.userId === 'u2')!.status).toBe('deciding');
+    expect(h.tour.dealOptions('u1').vote!.status).toBe('cancelled');
+    expect(() => h.tour.voteDeal('u2', true)).toThrow(/NO_VOTE/);
+    expect(h.tour.dealBlocker()).toBe('DEAL_PLAYERS');
+  });
+
   it('dohoda s PKO bounty: zbývající hlavy se vyplatí zbývajícím a účet bounty je nulový', async () => {
     const h = started({ 'tournament.bountyType': 'pko', 'tournament.bountyPercent': 40, 'tournament.pkoCashPercent': 50 });
     h.tour.proposeDeal('u1', { method: 'equal' });
