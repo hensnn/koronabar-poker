@@ -74,11 +74,17 @@ describe('sdílené handy', { timeout: 90_000 }, () => {
     // b ukázal karty při showdownu, a ne
     expect(await seenBy(outsider)).toEqual([['a', null], ['b', ['Qh', 'Qd']]]);
     expect(await seenBy(a)).toEqual([['a', ['Ah', 'Ad']], ['b', ['Qh', 'Qd']]]);
+    // the author sees their own hidden cards, but marked as not shown to the others (the simple line in the table chat
+    // draws only cards everybody sees)
+    const shownTo = async (u: string) => (await c.server.sharedHands.view(u, id)).hand.players.map((p) => (p as { shown?: boolean }).shown);
+    expect(await shownTo(a)).toEqual([false, true]);
+    expect(await shownTo(outsider)).toEqual([false, true]);
 
     // dobrovolné odkrytí smí jen autor sdílení a jen vlastní karty
     expect(await code(c.server.sharedHands.setReveal(b, id, true))).toBe('FORBIDDEN');
     await c.server.sharedHands.setReveal(a, id, true);
     expect(await seenBy(outsider)).toEqual([['a', ['Ah', 'Ad']], ['b', ['Qh', 'Qd']]]);
+    expect(await shownTo(a)).toEqual([true, true]);
     await c.server.sharedHands.setReveal(a, id, false);
     expect((await seenBy(outsider))[0]).toEqual(['a', null]);
 

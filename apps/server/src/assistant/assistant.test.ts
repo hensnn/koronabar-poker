@@ -144,6 +144,17 @@ describe('AI asistent: návrhy a potvrzení', { timeout: 90_000 }, () => {
     expect(c.server.settings.resolve()['assistant.perUserDaily']).toBe(30);
   });
 
+  it('herní parametr bez globálního formuláře (jen cash) asistent globálně nenavrhne', async () => {
+    const sp = scripted([call('propose_settings_change', { target: { kind: 'global' }, changes: [{ key: 'special.sevenTwoBonus', value: 'true' }] }), say('nejde to')]);
+    const c = await start({}, sp.provider);
+    const res = await c.server.assistant.chat(c.admin, { text: 'zapni 7-2 všude' });
+    expect(res.proposals).toHaveLength(0);
+    const out = toolResults(sp.seen).map((r) => JSON.parse(r));
+    expect(out).toHaveLength(1);
+    expect(out[0].ok).toBe(false);
+    expect(out[0].denied[0]).toContain('special.sevenTwoBonus');
+  });
+
   it('uživatel může hodnoty před potvrzením upravit; zamítnutí a vypršení nic nezmění', async () => {
     const sp = scripted([
       call('propose_settings_change', { target: { kind: 'global' }, changes: [{ key: 'cosmetics.maxTrophies', value: '8' }] }),

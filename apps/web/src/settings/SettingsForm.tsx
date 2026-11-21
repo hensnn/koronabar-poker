@@ -109,7 +109,7 @@ export type SettingLink = { label: string; title?: string } & ({ key: string } |
  * Kam vede proklik na nastavení, které v tomto formuláři není: osobní nastavení na stránku Osobní nastavení, herní parametr
  * do Šablon, ostatní do Globálního nastavení. Na stránky Správy se odkazuje jen tomu, kdo na ně smí (jinak null).
  */
-export function outsideLink(def: SettingDef, path: string, allow: { global: boolean; templates: boolean }): { to: string; place: string } | null {
+export function outsideLink(def: SettingDef, path: string, allow: { global: boolean; templates: boolean }, opts: { samePage?: boolean } = {}): { to: string; place: string } | null {
   const personal = scopeAllowed(def.scopes, 'user') || scopeAllowed(def.scopes, 'userDevice');
   const link = personal
     ? { to: `/nastaveni?nastaveni=${def.key}`, place: t('nav.personalSettings') }
@@ -120,7 +120,10 @@ export function outsideLink(def: SettingDef, path: string, allow: { global: bool
       : allow.global
         ? { to: `/admin/nastaveni?nastaveni=${def.key}`, place: `${t('nav.admin')} → ${t('admin.settings')}` }
         : null;
-  return link && link.to.split('?')[0] !== path ? link : null;
+  // Osobní nastavení je rozdělené na témata (a úvodní obrazovku): nastavení, které v právě otevřené části není, leží na téže
+  // adrese v jiném tématu a odkaz s klíčem ho otevře. Jinde stejná adresa znamená, že cíl odsud dosažitelný není.
+  const reachable = link && (link.to.split('?')[0] !== path || (personal && opts.samePage === true));
+  return reachable ? link : null;
 }
 
 /**
@@ -293,11 +296,14 @@ export function SettingsForm(p: Props) {
     const def = registry.get(target);
     if (!def) return null;
     const label = t(labelKey(target));
-    if (present.has(target)) return { key: target, label };
+    // Plochý výpis řízený zvenku (karta Rychlé, hledání na úvodní obrazovce, okno u stolu) nemá karty, na které by šlo
+    // přejít: proklik tam vede na stránku nastavení, která cíl otevře ve správném tématu.
+    const flatOutside = p.searchText !== undefined || !!p.plainOrder;
+    if (present.has(target) && !flatOutside) return { key: target, label };
     // Schované vypnutou závislostí: proklik vede na nastavení, které ho zapíná.
     const parent = def.dependsOn?.key;
-    if (parent && present.has(parent) && allowedKeys(def)) return { key: parent, label, title: t('settings.linkViaParent', { parent: t(labelKey(parent)) }) };
-    const out = outsideLink(def, path, allow);
+    if (!flatOutside && parent && present.has(parent) && allowedKeys(def)) return { key: parent, label, title: t('settings.linkViaParent', { parent: t(labelKey(parent)) }) };
+    const out = outsideLink(def, path, allow, { samePage: true });
     return out ? { to: out.to, label: `${out.place} → ${label}` } : null;
   };
   const linksOf = (key: string): SettingLink[] => settingLinks(registry, key).map(linkTo).filter((x): x is SettingLink => x !== null);

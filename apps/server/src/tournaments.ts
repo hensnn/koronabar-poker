@@ -1045,7 +1045,11 @@ export class TournamentManager {
     const rows = await this.deps.db.select().from(schema.tournaments);
     const owners = await this.deps.db.select({ id: schema.users.id, nickname: schema.users.nickname }).from(schema.users);
     const nick = new Map(owners.map((o) => [o.id, o.nickname]));
-    return rows
+    // Newest hundred first, and only those get their settings resolved (resolving every tournament ever played made the
+    // list slower with each finished one).
+    return [...rows]
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, 100)
       .map((r) => {
         const live = this.tours.get(r.id);
         const state = (live?.state() ?? r.state) as TournamentState | null;
@@ -1068,9 +1072,7 @@ export class TournamentManager {
           startAt: this.rows.get(r.id)?.sched?.startAt ?? null,
           createdAt: r.createdAt.getTime(),
         };
-      })
-      .sort((a, b) => b.createdAt - a.createdAt)
-      .slice(0, 100);
+      });
   }
 
   /** Úplný přehled turnaje pro konkrétního uživatele (včetně toho, co smí dělat). */

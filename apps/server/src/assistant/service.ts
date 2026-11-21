@@ -629,7 +629,9 @@ export class AssistantService {
     try {
       if (kind === 'global') {
         if (!this.can(userId, 'nastaveni.globalni')) return { action: null, diff: [], denied: [t('assistant.denied.permission')] };
-        for (const [key, def] of defs) if (!scopeAllowed(def.scopes, 'global')) denied.push(t('assistant.denied.scope', { key }));
+        // game parameters without a global form (cash only, tournament only…) cannot be saved globally either: refuse the
+        // proposal here instead of letting the confirmation fail
+        for (const [key, def] of defs) if (!scopeAllowed(def.scopes, 'global') || def.globalHidden) denied.push(t('assistant.denied.scope', { key }));
         const issues = validateValues(this.deps.registry, { ...this.deps.store.layer('global'), ...clean }).filter((i) => Object.keys(clean).some((k) => i.keys.includes(k)) || i.messageKey.startsWith('validation.'));
         for (const i of issues) denied.push(this.issueText(i));
         before = this.s();

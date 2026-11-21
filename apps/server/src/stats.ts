@@ -587,6 +587,8 @@ export class StatsService {
           won: p.won,
           net: p.won - p.invested,
           hole: p.userId === viewerId || p.revealed || (opts.revealed ?? []).includes(p.userId) ? p.hole : null,
+          // cards everybody can see (shown at the table or uncovered when sharing); the viewer's own hidden cards are not
+          shown: !!p.hole && (p.revealed || (opts.revealed ?? []).includes(p.userId)),
           handKey: p.revealed ? p.handKey : null,
         }))
         .sort((a, b) => a.seat - b.seat),

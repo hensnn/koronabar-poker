@@ -20,7 +20,7 @@ export interface HandDetail {
   chipsPerUnit: number;
   blinds: { sb: number; bb: number; ante: number };
   actions: { userId: string; street: string; action: string; amount: number; facing: number }[];
-  players: { userId: string; nickname: string; seat: number; startStack: number; invested: number; won: number; net: number; hole: [string, string] | null; handKey: string | null }[];
+  players: { userId: string; nickname: string; seat: number; startStack: number; invested: number; won: number; net: number; hole: [string, string] | null; /** Karty vidí všichni (ukázané u stolu nebo odkryté při sdílení); vlastní skryté karty ne. */ shown?: boolean; handKey: string | null }[];
 }
 
 export const fmtDate = (ts: number) => new Date(ts).toLocaleString('cs-CZ', { dateStyle: 'short', timeStyle: 'short' });

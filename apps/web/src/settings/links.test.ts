@@ -20,6 +20,10 @@ describe('proklik na nastavení mimo tento formulář', () => {
     expect(outsideLink(reg.get('economy.currencySymbol')!, '/admin/nastaveni', all)).toBeNull();
     expect(outsideLink(reg.get('ui.showChipLabelAtTable')!, '/nastaveni', all)).toBeNull();
   });
+  it('osobní nastavení v jiném tématu (nebo z plochého výpisu) se otevře odkazem na téže stránce; globální tak ne', () => {
+    expect(outsideLink(reg.get('ui.showChipLabelAtTable')!, '/nastaveni', none, { samePage: true })).toMatchObject({ to: '/nastaveni?nastaveni=ui.showChipLabelAtTable' });
+    expect(outsideLink(reg.get('economy.currencySymbol')!, '/admin/nastaveni', all, { samePage: true })).toBeNull();
+  });
 });
 
 describe('stránky, na které nastavení odkazuje', () => {

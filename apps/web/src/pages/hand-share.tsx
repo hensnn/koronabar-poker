@@ -144,7 +144,8 @@ export function HandCardsLine({ id }: { id: string }) {
   const [open, setOpen] = useState(false);
   if (v === undefined) return null;
   if (v === null) return <span className="text-sm text-muted">{t('hand.cardGone')}</span>;
-  const shown = v.hand.players.filter((p) => p.hole);
+  // Only the cards everybody sees: my own hidden cards come from the server just for me and must not look as if shared.
+  const shown = v.hand.players.filter((p) => p.hole && p.shown !== false);
   return (
     <span className="my-1 flex flex-wrap items-center gap-x-3 gap-y-1">
       <span className="text-xs text-muted">{t('hand.cardsTitle', { n: v.hand.handNumber })}</span>

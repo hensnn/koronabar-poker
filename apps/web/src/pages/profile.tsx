@@ -128,7 +128,9 @@ export function SettingsPage() {
   // Pro které zařízení se mění společná témata: Oboje (výchozí), nebo jen jeden druh zařízení (volí se v Pokročilém).
   const [chosen, setChosen] = useState<'both' | 'desktop' | 'phone'>('both');
   // Témata Telefon a Počítač mění vždy hodnoty svého zařízení, i když právě sedím u toho druhého.
-  const target = topic === 'phone' ? 'phone' : topic === 'desktop' ? 'desktop' : chosen;
+  // Úvodní obrazovka (karta Rychlé, hledání) mění vždy společné hodnoty: volba zařízení z Pokročilého tam není vidět,
+  // takže by jinak potichu měnila jen jedno zařízení.
+  const target = topic === 'phone' ? 'phone' : topic === 'desktop' ? 'desktop' : topic === null ? 'both' : chosen;
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const remote = target !== 'both' && target !== here;
   const [other, setOther] = useState<Record<string, SettingValue> | null>(null);
@@ -264,6 +266,15 @@ export function SettingsPage() {
         </h2>
       </div>
       {(topic === 'phone' || topic === 'desktop') && <p className="text-sm text-muted">{t(topic === 'phone' ? 'settings.topic.forPhone' : 'settings.topic.forDesktop')}</p>}
+      {/* Společné téma, ale v Pokročilém je zvolené jen jedno zařízení: ať je vidět, kam se změny ukládají. */}
+      {topic !== 'phone' && topic !== 'desktop' && topic !== 'advanced' && chosen !== 'both' && (
+        <Notice kind="info">
+          {t(chosen === 'phone' ? 'settings.topic.forPhone' : 'settings.topic.forDesktop')}{' '}
+          <button type="button" className="underline" onClick={() => setChosen('both')}>
+            {t('settings.topic.forBoth')}
+          </button>
+        </Notice>
+      )}
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
       {topic === 'advanced' && (
         <>

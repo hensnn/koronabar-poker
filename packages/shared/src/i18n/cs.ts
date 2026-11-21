@@ -421,6 +421,7 @@ export const cs: Record<string, string> = {
   'settings.topic.other.desktop': 'Nastavení pro počítač',
   'settings.topic.forPhone': 'Tyto hodnoty platí jen na telefonu a tabletu.',
   'settings.topic.forDesktop': 'Tyto hodnoty platí jen na počítači.',
+  'settings.topic.forBoth': 'Měnit pro telefon i počítač',
   'settings.advanced.device': 'Zařízení',
   'settings.advanced.memory': 'Paměť rozhraní',
   'settings.advanced.memoryHelp': 'Sem si aplikace sama ukládá rozložení a poslední volby (rozbalené karty, pořadí widgetů, naposledy otevřené stránky). Ručně se to obvykle nemění.',
@@ -1516,6 +1517,14 @@ export const cs: Record<string, string> = {
 export type MessageKey = keyof typeof cs;
 
 /** Dosadí {parametry} do textu. Chybějící klíč vrátí jako text, aby byl v UI vidět. */
+/**
+ * Text s počtem ve správném českém tvaru: klíče `base.one` (1), `base.few` (2 až 4) a `base.many` (0, 5 a víc), každý s `{n}`.
+ */
+export function tCount(base: string, n: number, params?: Record<string, unknown>): string {
+  const form = n === 1 ? 'one' : n >= 2 && n <= 4 ? 'few' : 'many';
+  return t(`${base}.${form}`, { ...params, n });
+}
+
 export function t(key: string, params?: Record<string, unknown>): string {
   const msg = cs[key] ?? key;
   if (!params) return msg;

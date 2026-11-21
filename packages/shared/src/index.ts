@@ -12,7 +12,7 @@ export * from './settings/topics.js';
 export * from './settings/templates.js';
 export * from './settings/definitions/index.js';
 export * from './templates/builtin.js';
-export { cs, t } from './i18n/cs.js';
+export { cs, t, tCount } from './i18n/cs.js';
 export * from './permissions.js';
 export * from './messages.js';
 export * from './roles-preset.js';

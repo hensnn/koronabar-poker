@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { t } from '@kb/shared';
+import { t, tCount } from '@kb/shared';
 import { errorText, get, post } from '../api';
 import { onSocket } from '../net';
 import { Link, navigate } from '../router';
@@ -255,7 +255,7 @@ export function LiveCashListPage() {
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={g.status === 'open' ? 'success' : 'muted'}>{t(`liveCash.status.${g.status}`)}</Badge>
               <Badge tone="primary">
-                {g.players} {t('lobby.players')}
+                {tCount('lobby.playersCount', g.players)}
               </Badge>
               <Button variant="primary" onClick={() => navigate(`/zivy-cash/${g.id}`)}>
                 {t('liveCash.open')}

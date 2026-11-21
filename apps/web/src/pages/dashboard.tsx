@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { currencyFormsOf, formatCurrency, t } from '@kb/shared';
+import { currencyFormsOf, formatCurrency, t, tCount } from '@kb/shared';
 import { errorText, get, put } from '../api';
 import { Link, navigate } from '../router';
 import { can, useSession } from '../session';
@@ -278,7 +278,7 @@ export function DashboardPage() {
                       </Badge>
                     )}
                     <span className="text-sm text-muted">
-                      {x.players} {t('lobby.players')} · {t('lobby.buyIn')} {x.buyIn}
+                      {tCount('lobby.playersCount', x.players)} · {t('lobby.buyIn')} {x.buyIn}
                       {x.fee > 0 ? `+${x.fee}` : ''}
                     </span>
                     <span className="ml-auto">

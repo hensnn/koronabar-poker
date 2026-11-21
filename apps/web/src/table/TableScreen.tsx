@@ -903,7 +903,8 @@ function Seat({
               </span>
             ) : (
               <>
-                {action || sound ? (
+                {/* A played sound never covers a bet lying on the table: its label shows only when the seat has no bet. */}
+                {action || (sound && seat.bet === 0) ? (
                   <span key={action?.key ?? sound?.name} role="status" className={`kd-seat-chip kd-seat-say ${action ? BUBBLE_TONE[action.kind] : 'bg-surface text-text'}`}>
                     {action ? action.text : `${sound!.emoji} ${sound!.name}`}
                   </span>
@@ -919,7 +920,7 @@ function Seat({
                   )
                 )}
                 {/* Dokud je vidět právě provedená akce (pár sekund), bounty ustoupí, aby se řádek vešel. */}
-                {(seat.bounty ?? 0) > 0 && !action && !sound && (
+                {(seat.bounty ?? 0) > 0 && !action && !(sound && seat.bet === 0) && (
                   <span className="kd-seat-chip bg-accent text-on-act" title={t('tournament.head')}>
                     ☠{seat.bounty}
                   </span>
