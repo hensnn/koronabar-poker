@@ -986,3 +986,23 @@ Majitel schválil šest návrhů z prověrky nastavení; všechny jsou hotové.
 5. **Lišta neuložených změn:** názvy nastavení u chyb jsou klikací a přenesou na dané nastavení.
 6. **Odkazy ve větách:** zmínky „Správa → …“ a „v osobním nastavení“ se samy stávají odkazy v hláškách (`Notice`), v nápovědě nastavení, v návodu a u zvuků (`AutoLink`, `autoLinkParts`). Na Správu se odkazuje jen správci.
 - Testy: `packages/shared/src/settings/links.test.ts`, `apps/web/src/settings/links.test.ts`. Ověřeno v Globálním nastavení.
+
+### Stůl na telefonu: úsporná sedadla, volný střed stolu (21. 11. 2026)
+Provedení návrhu z rozboru výše; majitel výslovně požadoval, aby se vzhled na počítači nezměnil.
+- **Co se na telefonu změnilo** (jen v mobilním rozložení, osobní nastavení `ui.mobileCompactSeats`, výchozí zapnuto; vypnutím se vrátí původní chování):
+  1. **Sázky jsou u sedadel, ne na stole.** Pod žetony hráče je jeden úsporný řádek: při dokládání karet šance na výhru, jinak právě provedená akce (pár sekund) nebo sázka a vedle ní bounty. Řádek se neláme a sedadla u kraje ho zarovnávají dovnitř stolu, takže nevyjede z obrazovky.
+  2. **Žádné plovoucí bubliny akcí** na telefonu; akce se ukáže v řádku sedadla ve stejné barvě.
+  3. **Bank jen číslem** (bez sloupce žetonů), aby nic nezakrývalo karty na stole.
+  4. **Plný stůl (7 a více míst):** sedadla horní poloviny se odsunou výš, takže pás s kartami a bankem zůstane volný (`seatSpread`, `DENSE_SPREAD`); spodní sedadla a moje místo se nehýbou.
+  5. **Oznámení výherce** je na telefonu malé a na jeden řádek.
+- **Co z návrhu nebylo potřeba nebo se neudělalo:** samostatná vývojová stránka se zkušebním stolem (stačilo vložit vymyšlený stav do místní stránky, bez změny kódu); výpočet „chráněné zóny“ pro sázky (sázky se na telefonu na stůl vůbec nekreslí).
+- **Počítač beze změny, ověřeno měřením:** vymyšlený plný stůl (9 hráčů; hromadné sázky, dokládání se šancemi, showdown) v okně 1024 × 768 a 1440 × 900. Polohy, velikosti, písmo a texty všech prvků stolu (73, 57 a 57 prvků) jsou se změnami a bez nich shodné. Test `layout.test.ts` navíc drží polohy sedadel na oválu na původních hodnotách.
+- **Telefon ověřen:** 375 × 812 a 360 × 640, tři fáze s vymyšleným plným stolem a skutečná hra s 8 boty (95 měření: nic se nepřekrylo s kartami ani s bankem). Na 360 × 640 se při 9 hráčích řádek jednoho horního sedadla dotýká okraje krajní karty (asi 1 px) a spodní sedadla jsou těsně u sebe; menší stůl se tam nevejde.
+- Neověřeno: telefon na šířku (rozložení se tam řídí stejným přepínačem, ale zvlášť jsem ho neprohlížel) a skutečný telefon (jen emulace v prohlížeči).
+- Úklid: `pnpm lint` je čistý (záměrný jednorázový efekt v `ui.tsx` má výjimku s vysvětlením).
+
+### Kontrola stability po dnešních změnách (21. 11. 2026)
+- **Celá sada testů z kořene projektu:** 190 souborů, 1641 testů prošlo, 1 přeskočený; těžký `scenario-matrix.test.ts` zvlášť 5 z 5. `pnpm typecheck`, `pnpm lint` a `pnpm build` bez chyb.
+- **Jediné selhání** bylo v testu freeroll turnaje (`tournaments.test.ts`) a nesouvisí s dnešními změnami: karty se v serverových testech míchají skutečně náhodně a test čekal jeden průběh hry (dva hráči vypadnou ve stejné handě, výplaty 150/75/75). Když první handa skončí jinak, vyjde 150/90/60, což je také správně. Test teď uznává oba výsledky a hlídá součet 300.
+- **Poučení pro příště:** sady se pouštějí z kořene projektu (`npx vitest run …`), kde platí časový limit 60 s z `vitest.config.ts`. Z podsložky `apps/server` platí výchozích 5 s a při souběžném běhu testy falešně selhávají na čase.
+- **Hra naživo:** dva zkušební turnaje s 9 hráči (majitel a 8 botů) odehrané v místní aplikaci po změnách: rozdání, sázky, all-iny, dokládání karet, vyřazení i přechod do další handy proběhly bez chyby.

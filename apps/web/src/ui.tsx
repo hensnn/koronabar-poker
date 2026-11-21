@@ -410,6 +410,8 @@ export function Modal({ title, onClose, children, dirty = false, wide = false, f
       // that pretended close must not pull the focus out of a field inside the window.)
       if (!el?.isConnected && opener?.isConnected) opener.focus();
     };
+    // The opener is deliberately captured once, when the window opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // Změna velikosti tažením za roh: po puštění myši se nové rozměry uloží, ale jen když se okno od stisknutí opravdu změnilo
   // (obyčejné klepnutí do okna nic neukládá). U dotyku to pozná pozorovatel velikosti po chvíli klidu.
