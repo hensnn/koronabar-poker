@@ -8,7 +8,7 @@ import { saveUserSetting, useSettings } from '../settings';
 import { Fold } from '../ui';
 import { formatAmount } from './format';
 import { useMobileLayout } from './mobile';
-import { PLAN_OPTIONS, autoPrefKeys, cardPrefKeys, currentCallAmount, planFor, planTarget, setPlan, usePlan, type Plan } from './plan';
+import { PLAN_OPTIONS, autoPrefKeys, cardPrefKeys, currentCallAmount, offeredPlans, planCallAmount, planFor, planTarget, setPlan, usePlan, type Plan } from './plan';
 import { tournamentWaitLines, type TournamentInfo } from './InfoCard';
 
 interface Clock {
@@ -157,16 +157,20 @@ export function PlanBar({ view, tableId, inBb, onStraddle }: { view: TableView; 
   const values = useSettings().values;
   // Mezi handami (i při ukázání výsledku) se plán týká až příští handy; hráč to má vidět.
   const target = planTarget(view);
-  const callNow = target === null ? 0 : currentCallAmount(view);
+  const callNow = target === null ? 0 : planCallAmount(view);
   const on = (p: Plan) => values[PLAN_OPTIONS.find((o) => o.plan === p)!.setting] !== false;
+  // Nabízí se jen tahy, které půjdou provést (viz offeredPlans); už zvolený plán zůstává vidět, aby šel zrušit.
+  const offered = offeredPlans(view);
   // Stejná mřížka a barvy jako akční tlačítka (Fold | Check/Call | Bet/Raise | All-in): plánovaný tah leží přesně tam, kde bude potom akční tlačítko,
   // takže klik na „Check“ nikdy nedopadne na jiné akční tlačítko, když přijde hráč na tah.
+  // Tah, který se zrovna nenabízí, je jen neviditelný a své místo si drží: ostatní tlačítka se nepohnou, takže klik mířený na „Check“
+  // nedopadne na „Call“, když soupeř právě vsadil.
   const cell = (plans: { plan: Plan; tone: string }[]) => (
     <div className="flex gap-1">
       {plans.filter((x) => on(x.plan)).map(({ plan: p, tone }) => (
         <button
           key={p}
-          className={`tk-act tk-plan-btn px-1 ${tone} h-13 min-w-0 flex-1 text-xs font-semibold leading-tight ${plan === p ? 'ring-2 ring-text ring-offset-2 ring-offset-surface' : 'opacity-50'}`}
+          className={`tk-act tk-plan-btn px-1 ${tone} h-13 min-w-0 flex-1 text-xs font-semibold leading-tight ${plan === p ? 'ring-2 ring-text ring-offset-2 ring-offset-surface' : 'opacity-50'} ${offered.includes(p) || plan === p ? '' : 'invisible'}`}
           aria-pressed={plan === p}
           onClick={() => setPlan(plan === p ? null : p, { tableId, handId: target, callAmount: currentCallAmount(view) })}
         >

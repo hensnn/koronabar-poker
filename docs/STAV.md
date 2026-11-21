@@ -892,3 +892,20 @@ Nová stránka Správa → Zprávy členům: příjemci podle rolí, přihláše
 - **Z praxe:** popis bounty u turnajového stolu („PKO: 30 % buy-inu v hlavě, polovinu bereš hned“ a „V bounty: …“) zabíral ve widgetu O hře dva až tři řádky natrvalo.
 - **Nově:** je to rozbalovací položka **Bounty**, stejná jako Plánované tahy a Ukazování karet. Výchozí stav je rozbaleno, volba se pamatuje v osobním nastavení (`ui.foldState`, klíč `stul|o-hre-bounty`) zvlášť pro počítač a telefon. Turnaj bez bounty má dál jeden řádek „Bounty: Bez bounty“ (není co sbalit).
 - `InfoCard.tsx` (`BountyFold`). Ověřeno u stolu zkušebního PKO turnaje: sbalení drží i po znovunačtení stránky.
+
+### Plánované tahy: nabízejí se jen ty, které půjdou provést (21. 11. 2026)
+- **Z praxe:** mezi plánovanými tahy bylo vždy všech pět tlačítek, i když tah nešel provést (Check po navýšení) nebo neměl smysl.
+- **Rozbor situací a nová pravidla** (`offeredPlans` v `plan.ts`):
+  - nikdo nevsadil (i big blind bez navýšení): Fold, Check / Fold, Check, All-in. Call ne, byl by to jen Check.
+  - je co dorovnat: Fold, Call s částkou, All-in. Check nejde a Check / Fold by byl totéž co Fold.
+  - Call ukazuje nejvýš všechny moje žetony (dřív plnou sázku soupeře, i když jsem tolik neměl).
+  - pro příští handu (mezi handami, po složení, po all-inu, při dokládání karet): Fold, Check / Fold, Check, All-in. Call ne, částku ještě nikdo nezná a plán se dřív při rozdání stejně hned zrušil.
+  - pevný limit: All-in jen tehdy, když dorovnání znamená vsadit všechno (jinak tam all-in neexistuje; server by z něj udělal běžnou sázku).
+- **Tlačítka se nehýbou:** nenabízený tah je neviditelný, ale místo si drží. Kdyby se zbylá tlačítka roztáhla, klik mířený na Check by mohl dopadnout na Call ve chvíli, kdy soupeř vsadí. Už zvolený plán zůstává vidět, aby šel zrušit.
+- **Opravené chyby, které rozbor odhalil:**
+  1. Plán zvolený po složení karet se navázal na rozehranou handu, ve které už hráč nehrál, a při dalším rozdání se potichu zrušil. Teď platí pro příští handu (s popiskem „Platí pro příští handu“). Totéž po all-inu a při dokládání karet.
+  2. Zvolený Check zůstával svítit i po sázce soupeře a zrušil se až na tahu. Teď se zruší hned (stejně jako Call po navýšení).
+  3. Před flopem se počítá s celým big blindem, i když ho soupeř zaplatil jen zčásti (krátký all-in); plán Call se kvůli tomu dřív na tahu zrušil.
+  4. Plán vázaný na handu, ve které už hráč na tah nepřijde (vypršel čas a složilo ho to), se ruší hned.
+- Testy: `plan.test.ts` (jednotlivé situace) a `plan-live.test.ts` (skutečné hry v no-limit, pot-limit, fixed-limit a se straddle: každý nabízený tah jde na tahu provést, Check se nabízí právě když je zadarmo, částka Callu sedí se stolem a hráč nepřijde na tah v handě, kterou nabídka označila za skončenou). Ověřeno u stolu zkušebního turnaje se dvěma boty.
+- Nechal jsem beze změny: Fold se nabízí, i když je check zadarmo (stejně jako akční tlačítko Fold); kdo ho nechce, vypne si ho v nastavení plánovaných tahů.

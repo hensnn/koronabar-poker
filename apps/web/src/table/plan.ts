@@ -30,16 +30,50 @@ export const PLAN_OPTIONS: { plan: Plan; setting: string }[] = [
   { plan: 'allIn', setting: 'ui.planAllIn' },
 ];
 
-/** Kolik by hráč teď musel dorovnat (nejvyšší sázka u stolu minus jeho vlastní); mimo tah to engine neposílá. */
+const mySeat = (view: TableView) => view.seats.find((s) => s.seat === view.viewerSeat);
+
+/**
+ * Kolik by hráč teď musel dorovnat (nejvyšší sázka u stolu minus jeho vlastní); mimo tah to engine neposílá.
+ * Před flopem se dorovnává aspoň celý big blind, i když ho někdo zaplatil jen zčásti (krátký all-in), stejně jako v enginu.
+ */
 export function currentCallAmount(view: TableView): number {
-  const mine = view.seats.find((s) => s.seat === view.viewerSeat)?.bet ?? 0;
-  const top = view.seats.reduce((m, s) => Math.max(m, s.bet), 0);
+  const mine = mySeat(view)?.bet ?? 0;
+  const floor = view.street === 'PREFLOP' ? view.info.bigBlind : 0;
+  const top = view.seats.reduce((m, s) => Math.max(m, s.bet), floor);
   return Math.max(0, top - mine);
 }
 
-/** Handa, ke které se plán váže: rozehraná handa; po jejím skončení (i během ukázání výsledku) už jde o příští handu (null). */
+/**
+ * Handa, ke které se plán váže: rozehraná handa, ve které hráč ještě může přijít na tah. Jinak jde o příští handu (null):
+ * mezi handami a při ukázání výsledku, po složení, po all-inu, a když už se jen dokládají karty (ostatní jsou all-in a není co dorovnat).
+ */
 export function planTarget(view: TableView): string | null {
-  return view.handId !== null && view.winners === null ? view.handId : null;
+  if (view.handId === null || view.winners !== null || view.street === 'SHOWDOWN') return null;
+  const me = mySeat(view);
+  if (!me || me.status !== 'active') return null;
+  const othersCanBet = view.seats.some((s) => s.seat !== me.seat && s.status === 'active');
+  if (!othersCanBet && currentCallAmount(view) === 0) return null;
+  return view.handId;
+}
+
+/**
+ * Které plánované tahy má smysl nabídnout: jen ty, které půjdou provést.
+ * - V rozehrané handě: „Check“ a „Check / Fold“ jen dokud není co dorovnat; „Call“ jen když je co dorovnat (bez sázky je to totéž co Check).
+ * - Pro příští handu: „Call“ se nenabízí, částku ještě nikdo nezná (plán by se při rozdání hned zrušil).
+ * - „All-in“ ve hře s pevným limitem jen tehdy, když dorovnání znamená vsadit všechno (jinak tam all-in nejde).
+ */
+export function offeredPlans(view: TableView): Plan[] {
+  const fixed = view.info.bettingLimit === 'fixedLimit';
+  if (planTarget(view) === null) return fixed ? ['fold', 'checkFold', 'check'] : ['fold', 'checkFold', 'check', 'allIn'];
+  const toCall = currentCallAmount(view);
+  const out: Plan[] = toCall === 0 ? ['fold', 'checkFold', 'check'] : ['fold', 'call'];
+  if (!fixed || (toCall > 0 && toCall >= (mySeat(view)?.stack ?? 0))) out.push('allIn');
+  return out;
+}
+
+/** Částka u plánu „Call“: kolik hráč opravdu doplatí (nejvýš všechny své žetony). */
+export function planCallAmount(view: TableView): number {
+  return Math.min(currentCallAmount(view), mySeat(view)?.stack ?? 0);
 }
 
 export function setPlan(next: Plan | null, ctx: { tableId: string; handId: string | null; callAmount?: number }): void {
@@ -80,7 +114,7 @@ export function resolvePlan(p: Plan, legal: LegalActions): PlayerAction | null {
 
 /**
  * Co s plánem při novém stavu stolu: `keep` (čekat dál), `bind` (plán z přestávky připnout k právě rozdané handě),
- * `drop` (jiný stůl, jiná handa nebo navýšení nad plánovaný call), nebo akce k odeslání.
+ * `drop` (jiný stůl, jiná handa, navýšení nad plánovaný call, sázka proti plánovanému checku, nebo hráč už na tah nepřijde), nebo akce k odeslání.
  */
 export function stepPlan(s: PlanState, view: TableView, tableId: string): { kind: 'keep' } | { kind: 'bind'; handId: string } | { kind: 'drop' } | { kind: 'act'; action: PlayerAction | null } {
   if (s.tableId !== tableId) return { kind: 'drop' };
@@ -89,8 +123,13 @@ export function stepPlan(s: PlanState, view: TableView, tableId: string): { kind
     return target === null ? { kind: 'keep' } : { kind: 'bind', handId: target };
   }
   if (view.handId !== s.handId) return { kind: 'drop' };
+  // V téhle handě už hráč na tah nepřijde (složil mu čas, je all-in, dokládají se karty): plán se neprovede a nesmí vypadat jako plán na příští handu.
+  if (!view.legal && planTarget(view) === null) return { kind: 'drop' };
   // Navýšení nad plánovaný call plán zruší hned (ne až na tahu), aby tlačítko neukazovalo částku, která už neplatí.
-  if (s.plan === 'call' && currentCallAmount(view) > s.callAmount) return { kind: 'drop' };
+  const toCall = currentCallAmount(view);
+  if (s.plan === 'call' && toCall > s.callAmount) return { kind: 'drop' };
+  // Stejně tak „Check“: jakmile někdo vsadí, check už nepůjde.
+  if (s.plan === 'check' && toCall > 0) return { kind: 'drop' };
   if (!view.legal) return { kind: 'keep' };
   if (s.plan === 'call' && view.legal.callAmount > s.callAmount) return { kind: 'drop' };
   return { kind: 'act', action: resolvePlan(s.plan, view.legal) };
