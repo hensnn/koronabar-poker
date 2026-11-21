@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button, NumInput } from '../ui';
 import { foldScope, setFolds, useFold } from '../fold-state';
-import { useLocation } from '../router';
+import { Link, queryParam, useLocation } from '../router';
+import { can, useSession } from '../session';
 import {
   categoryKey,
   categoryRank,
@@ -10,8 +11,12 @@ import {
   SECTIONS,
   sectionOf,
   helpKey,
+  isPageLink,
   isVisible,
   labelKey,
+  LINK_PAGES,
+  scopeAllowed,
+  settingLinks,
   buyInInCurrency,
   optionKey,
   t,
@@ -86,6 +91,27 @@ export function orderCategories(cats: string[], first?: string[]): string[] {
   return cats.map((c) => (CATEGORY_ORDER.includes(c) ? wanted[i++]! : c));
 }
 
+/** Proklik z nápovědy nebo z chyby: na nastavení v tomto formuláři (`key`), nebo jinam v aplikaci (`to`). */
+export type SettingLink = { label: string; title?: string } & ({ key: string } | { to: string });
+
+/**
+ * Kam vede proklik na nastavení, které v tomto formuláři není: osobní nastavení na stránku Osobní nastavení, herní parametr
+ * do Šablon, ostatní do Globálního nastavení. Na stránky Správy se odkazuje jen tomu, kdo na ně smí (jinak null).
+ */
+export function outsideLink(def: SettingDef, path: string, allow: { global: boolean; templates: boolean }): { to: string; place: string } | null {
+  const personal = scopeAllowed(def.scopes, 'user') || scopeAllowed(def.scopes, 'userDevice');
+  const link = personal
+    ? { to: `/nastaveni?nastaveni=${def.key}`, place: t('nav.personalSettings') }
+    : def.globalHidden
+      ? allow.templates
+        ? { to: '/admin/sablony', place: `${t('nav.admin')} → ${t('admin.templates')}` }
+        : null
+      : allow.global
+        ? { to: `/admin/nastaveni?nastaveni=${def.key}`, place: `${t('nav.admin')} → ${t('admin.settings')}` }
+        : null;
+  return link && link.to.split('?')[0] !== path ? link : null;
+}
+
 /** Rozbalovací panel: hlavička s názvem, počtem položek a odznakem změn; obsah se ukáže po rozbalení. */
 export function Panel({ title, open: openProp, onToggle, foldId, count, changed, dotClass, headClass = '', level = 1, children }: { title: string; open?: boolean; onToggle?: () => void; /** Panel si pamatuje rozbalení v osobním nastavení (místo `open` a `onToggle`). */ foldId?: string; count: number; changed: number; dotClass?: string; headClass?: string; level?: 1 | 2; children: ReactNode }) {
   const [savedOpen, setSavedOpen] = useFold(foldId ?? '', false);
@@ -114,7 +140,8 @@ export function SettingsForm(p: Props) {
   const [query, setQuery] = useState('');
   const [onlyChanged, setOnlyChanged] = useState(false);
   // Panely jsou výchozí sbalené a pamatují si volbu; klíč je „kategorie“ nebo „kategorie/podskupina“, pod stránkou a druhem hry.
-  const { path } = useLocation();
+  const { path, search } = useLocation();
+  const { me } = useSession();
   const foldPrefix = `nastaveni:${foldScope(path)}:${p.gameKind ?? ''}:`;
 
   const { registry, allowedKeys, values, gameKind } = p;
@@ -170,7 +197,75 @@ export function SettingsForm(p: Props) {
         .filter((d) => (!q || matches(d)) && (!onlyChanged || p.origins[d.key] === p.editScope))
     : [];
 
-  const row = (d: SettingDef) => <Row key={d.key} def={d} {...p} rowClass={`border-l-4 ${tone(d.category).row}`} />;
+  // ---- prokliky mezi nastaveními ----
+  const present = useMemo(() => new Set([...byCat.values()].flat().map((d) => d.key)), [byCat]);
+  const [jump, setJump] = useState<{ key: string; n: number } | null>(null);
+  /** Přejde na nastavení v tomto formuláři: přepne oddíl, rozbalí kartu i podskupinu, zruší hledání a po vykreslení na řádek dojede. */
+  const goTo = useCallback(
+    (key: string) => {
+      const def = registry.get(key);
+      if (!def) return;
+      const c = def.category;
+      const g = panelGroupOf(key, c);
+      setQuery('');
+      setOnlyChanged(false);
+      setActiveId(sectionOf(c));
+      setFolds([{ id: foldPrefix + c, open: true, def: false }, ...(g ? [{ id: `${foldPrefix}${c}/${g}`, open: true, def: false }] : [])]);
+      setJump((j) => ({ key, n: (j?.n ?? 0) + 1 }));
+    },
+    [registry, foldPrefix],
+  );
+  // Po prokliku se na cílový řádek dojede, jakmile existuje (karta se mezitím rozbalí), a drží se v dohledu, i když se stránka ještě
+  // skládá (karty nad formulářem si dotahují data). Jakmile uživatel začne posouvat sám, hlídání končí.
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!jump) return;
+    const bring = () => {
+      const el = document.getElementById(`row-${jump.key}`);
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      if (r.top < 0 || r.bottom > window.innerHeight) el.scrollIntoView?.({ block: 'center' });
+    };
+    bring();
+    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(bring);
+    watch?.observe(document.body);
+    if (rootRef.current) watch?.observe(rootRef.current);
+    const stop = () => watch?.disconnect();
+    const events = ['wheel', 'touchmove', 'keydown', 'pointerdown'] as const;
+    for (const e of events) window.addEventListener(e, stop, { passive: true });
+    return () => {
+      stop();
+      for (const e of events) window.removeEventListener(e, stop);
+    };
+  }, [jump]);
+  // Odkaz odjinud (?nastaveni=klíč) otevře formulář rovnou na daném nastavení.
+  const wanted = queryParam(search, 'nastaveni');
+  useEffect(() => {
+    if (wanted && present.has(wanted)) goTo(wanted);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wanted]);
+  const allow = { global: can(me, 'nastaveni.globalni'), templates: can(me, 'nastaveni.sablony.sprava') || can(me, 'nastaveni.globalni') };
+  /** Proklik na cíl (nastavení nebo stránku) tak, jak ho má tento formulář ukázat; null = cíl není odsud dosažitelný. */
+  const linkTo = (target: string): SettingLink | null => {
+    if (isPageLink(target)) {
+      const admin = target.startsWith('/admin');
+      // Na stránky Správy se odkazuje jen ze Správy (hráč v osobním nastavení se tam nedostane).
+      if (!(target in LINK_PAGES) || target === path || (admin && !path.startsWith('/admin'))) return null;
+      return { to: target, label: admin ? `${t('nav.admin')} → ${t(LINK_PAGES[target]!)}` : t(LINK_PAGES[target]!) };
+    }
+    const def = registry.get(target);
+    if (!def) return null;
+    const label = t(labelKey(target));
+    if (present.has(target)) return { key: target, label };
+    // Schované vypnutou závislostí: proklik vede na nastavení, které ho zapíná.
+    const parent = def.dependsOn?.key;
+    if (parent && present.has(parent) && allowedKeys(def)) return { key: parent, label, title: t('settings.linkViaParent', { parent: t(labelKey(parent)) }) };
+    const out = outsideLink(def, path, allow);
+    return out ? { to: out.to, label: `${out.place} → ${label}` } : null;
+  };
+  const linksOf = (key: string): SettingLink[] => settingLinks(registry, key).map(linkTo).filter((x): x is SettingLink => x !== null);
+
+  const row = (d: SettingDef) => <Row key={d.key} def={d} {...p} rowClass={`border-l-4 ${tone(d.category).row}`} links={linksOf(d.key)} linkTo={linkTo} onGo={goTo} highlight={jump?.key === d.key} />;
   const setAll = (value: boolean) => {
     const keys = (active?.cats ?? []).flatMap((c) => [c, ...panelGroupIds(c).map((g) => `${c}/${g}`)]);
     setFolds(keys.map((k) => ({ id: foldPrefix + k, open: value, def: false })));
@@ -210,10 +305,10 @@ export function SettingsForm(p: Props) {
     );
   };
 
-  if (p.bare) return <div className="flex flex-col gap-2">{sections.flatMap((x) => x.cats).map(category)}</div>;
+  if (p.bare) return <div ref={rootRef} className="flex flex-col gap-2">{sections.flatMap((x) => x.cats).map(category)}</div>;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={rootRef} className="flex flex-col gap-4">
       <input className={field} type="search" placeholder={t('settings.search')} aria-label={t('settings.search')} value={query} onChange={(e) => setQuery(e.target.value)} />
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" role="switch" checked={onlyChanged} onChange={(e) => setOnlyChanged(e.target.checked)} />
@@ -268,7 +363,26 @@ export function SettingsForm(p: Props) {
   );
 }
 
-function Row({ def, values, origins, editScope, onChange, onReset, issues, pendingKeys, rowClass = '' }: Props & { def: SettingDef; rowClass?: string }) {
+/** Řádek prokliků: tlačítka na nastavení v tomto formuláři a odkazy jinam. */
+function LinkList({ links, onGo }: { links: SettingLink[]; onGo: (key: string) => void }) {
+  return (
+    <>
+      {links.map((l) =>
+        'key' in l ? (
+          <button key={l.key + l.label} type="button" className="rounded-full border border-line bg-raised px-2 text-xs text-text underline" title={l.title} onClick={() => onGo(l.key)}>
+            → {l.label}
+          </button>
+        ) : (
+          <Link key={l.to} to={l.to} className="rounded-full border border-line bg-raised px-2 text-xs text-text underline" title={l.title}>
+            ↗ {l.label}
+          </Link>
+        ),
+      )}
+    </>
+  );
+}
+
+function Row({ def, values, origins, editScope, onChange, onReset, issues, pendingKeys, rowClass = '', links = [], linkTo, onGo, highlight = false }: Props & { def: SettingDef; rowClass?: string; /** Prokliky na související nastavení a stránky (ukazují se v nápovědě). */ links?: SettingLink[]; linkTo?: (target: string) => SettingLink | null; onGo?: (key: string) => void; /** Sem právě vedl proklik: řádek je zvýrazněný. */ highlight?: boolean }) {
   const value = values[def.key] as SettingValue;
   const unsaved = pendingKeys?.includes(def.key) ?? false;
   const origin = origins[def.key] ?? 'default';
@@ -288,7 +402,7 @@ function Row({ def, values, origins, editScope, onChange, onReset, issues, pendi
     </span>
   );
   return (
-    <div className={`kd-row rounded-md border ${def.dependsOn ? 'ml-4' : ''} ${changed ? 'border-accent bg-accent/10' : 'border-line bg-surface'} ${rowClass}`}>
+    <div id={`row-${def.key}`} className={`kd-row rounded-md border ${def.dependsOn ? 'ml-4' : ''} ${changed ? 'border-accent bg-accent/10' : 'border-line bg-surface'} ${highlight ? 'ring-2 ring-primary' : ''} ${rowClass}`}>
       <div className="flex items-start gap-2">
         {isBool && <input id={id} type="checkbox" role="switch" className="mt-1" checked={Boolean(value)} onChange={(e) => onChange(def.key, e.target.checked)} />}
         <div className="min-w-0 flex-1">
@@ -327,16 +441,29 @@ function Row({ def, values, origins, editScope, onChange, onReset, issues, pendi
         </div>
       )}
       {helpOpen && (
-        <p className="mt-1 border-t border-line pt-1 text-sm text-muted">
-          {t(helpKey(def.key))}
-          {badge}
-        </p>
+        <div className="mt-1 border-t border-line pt-1 text-sm text-muted">
+          <p>
+            {t(helpKey(def.key))}
+            {badge}
+          </p>
+          {links.length > 0 && onGo && (
+            <p className="mt-1 flex flex-wrap items-center gap-1" aria-label={t('settings.links')}>
+              <span className="text-xs">{t('settings.links')}:</span>
+              <LinkList links={links} onGo={onGo} />
+            </p>
+          )}
+        </div>
       )}
-      {errs.map((e, i) => (
-        <p key={i} role="alert" className="mt-1 text-danger">
-          {t(e.messageKey, e.params)}
-        </p>
-      ))}
+      {errs.map((e, i) => {
+        // Chyba, která se týká i jiných nastavení, na ně rovnou odkazuje.
+        const others = linkTo && onGo ? e.keys.filter((k) => k !== def.key).map(linkTo).filter((x): x is SettingLink => x !== null) : [];
+        return (
+          <p key={i} role="alert" className="mt-1 flex flex-wrap items-center gap-1 text-danger">
+            {t(e.messageKey, e.params)}
+            {others.length > 0 && onGo && <LinkList links={others} onGo={onGo} />}
+          </p>
+        );
+      })}
     </div>
   );
 }

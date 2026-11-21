@@ -1,3 +1,4 @@
+import { Link } from '../../router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { EMAIL_TEMPLATES, SECRETS, labelKey, SMTP_PRESETS, parseList, scopeAllowed, t, validateValues, type SettingValue, type SettingValues } from '@kb/shared';
 import { errorText, get, post, put, del } from '../../api';
@@ -34,7 +35,7 @@ export function GlobalSettingsPage({ personal = false }: { personal?: boolean })
   return (
     <div className="flex flex-col gap-3">
       <Notice>{t(personal ? 'admin.personalDefaults.info' : 'admin.globalSettings.info')}</Notice>
-      {!personal && <Notice>{t('admin.globalSettings.tournamentNote')}</Notice>}
+      {!personal && <Notice>{t('admin.globalSettings.tournamentNote')}{" "}<Link to="/admin/sablony" className="underline">↗ {t('admin.templates')}</Link></Notice>}
       {personal && (
         <Card title={t('admin.personalDefaults.takeTitle')}>
           <p className="mb-2 text-sm text-muted">{t('admin.personalDefaults.takeHelp')}</p>

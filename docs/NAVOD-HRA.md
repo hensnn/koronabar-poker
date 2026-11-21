@@ -316,3 +316,7 @@ Skill hráče se překládá na divizi s ikonou: 🥔 Brambora, 🐟 Kapr, 🦊 
 Sadu divizí přepneš v Nastavení → Skill → Sada divizí: Zvířátka (výchozí), Vojenské hodnosti (🔰 Vojín, 🛡️ Desátník, 🎖️ Poručík, ⭐ Major, 🌟 Generál) nebo Vlastní (použije se text z nastavení Divize). Přepnutí mění jen názvy a ikony, skill hráčů zůstává. Ikona divize je také ve veřejných žebříčcích a v televizním zobrazení.
 
 - **Barva hráče:** každý hráč má svou barvu, která se ukazuje jako tečka u jména v žebříčcích a přehledech (lobby, Statistiky, skill, veřejný přehled, televize) a jako barva čáry v grafech srovnání. Správce ji nastaví v **Správa → Uživatelé → sloupec Barva**: paleta má 12 odstínů (sloupce) a 5 tónů od světlého po tmavý (řádky); volba "Automaticky" přidělí volnou barvu podle pořadí registrace. Základní odstíny jde změnit v editoru vzhledu (Barva hráče 1 až 12).
+
+### Prokliky v nastavení
+
+U každého nastavení otevřeš nápovědu klepnutím na **?**. Když nastavení souvisí s jiným nastavením nebo se pohodlněji nastavuje jinde, je pod nápovědou řádek **Souvisí**: šipka **→** tě přenese na jiné nastavení v tomtéž formuláři (karta se sama rozbalí a řádek se zvýrazní), šipka **↗** vede na jinou stránku (Osobní nastavení nebo stránku Správy).

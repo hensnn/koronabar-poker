@@ -396,6 +396,9 @@ export const cs: Record<string, string> = {
 
   // Osobní nastavení
   'settings.helpToggle': 'Ukázat nebo skrýt nápovědu',
+  'settings.links': 'Souvisí',
+  'settings.goThere': 'Přejít na toto nastavení',
+  'settings.linkViaParent': 'Toto nastavení se ukáže až po zapnutí „{parent}“. Proklik vede tam.',
   'settings.ui.tableAreaWidthPercent.label': 'Šířka celé plochy hry',
   'settings.ui.tableAreaWidthPercent.help': 'Jak velkou část šířky okna zabere celá plocha hry: levý panel, stůl a pravý sloupec dohromady (50 až 100 %). Panely se přisunou ke stolu a zbytek okna zůstane volný, třeba pro video nebo jiné okno. Jen na počítači.',
   'settings.ui.tableAreaAlign.label': 'Umístění plochy hry v okně',

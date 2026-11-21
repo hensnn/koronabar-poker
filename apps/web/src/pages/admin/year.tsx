@@ -1,3 +1,4 @@
+import { Link } from '../../router';
 import { useState } from 'react';
 import { YEAR_CHANNELS, YEAR_FIELDS, parseYearFields, serializeYearFields, t, type YearChannel, type YearField } from '@kb/shared';
 import { errorText } from '../../api';
@@ -26,7 +27,7 @@ export function YearAdminPage() {
     <div className="flex flex-col gap-3">
       <Card title={t('year.admin.title')}>
         <p className="mb-2 text-sm text-muted">{t('year.admin.intro')}</p>
-        {settings.values['stats.yearEnabled'] === false && <Notice kind="error">{t('year.admin.off')}</Notice>}
+        {settings.values['stats.yearEnabled'] === false && <Notice kind="error">{t('year.admin.off')}{" "}<Link to="/admin/nastaveni?nastaveni=stats.yearEnabled" className="underline">↗ {t('settings.goThere')}</Link></Notice>}
         {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">

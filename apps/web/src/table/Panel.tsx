@@ -1,3 +1,4 @@
+import { Link } from '../router';
 import { useState, type ReactNode } from 'react';
 import { t } from '@kb/shared';
 import { defaultOf, saveUserSetting, useSettings } from '../settings';
@@ -57,7 +58,7 @@ function LayoutSettings({ onClose }: { onClose: () => void }) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted">{t('table.panelWidgetsHelp')}</p>
-      <p className="text-sm text-muted">🖥️ {t('table.panelDesktopOnly')}</p>
+      <p className="text-sm text-muted">🖥️ {t('table.panelDesktopOnly')}{" "}<Link to="/nastaveni" className="underline">↗ {t('nav.personalSettings')}</Link></p>
       <div className="grid gap-3 md:grid-cols-2">
         {sides.map((side) => {
           const other: Side = side === 'left' ? 'right' : 'left';

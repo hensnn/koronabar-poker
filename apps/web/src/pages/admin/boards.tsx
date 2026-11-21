@@ -1,3 +1,4 @@
+import { Link } from '../../router';
 import { useCallback, useEffect, useState } from 'react';
 import { BOARD_COLUMNS, BOARD_SORTS, defaultBoardConfig, sanitizeBoardConfig, t, type PublicBoardConfig } from '@kb/shared';
 import { del, errorText, get, post, put } from '../../api';
@@ -53,7 +54,7 @@ export function BoardsPage() {
     <div className="flex flex-col gap-3">
       <Card title={t('admin.boards')} actions={<Button variant="primary" onClick={() => act(() => post('/api/admin/public-boards', { name: t('boards.defaultName') }))}>{t('boards.add')}</Button>}>
         <p className="mb-2 text-sm text-muted">{t('boards.intro')}</p>
-        {!enabled && <Notice kind="error">{t('boards.featureOff')}</Notice>}
+        {!enabled && <Notice kind="error">{t('boards.featureOff')}{" "}<Link to="/admin/nastaveni?nastaveni=stats.publicEnabled" className="underline">↗ {t('settings.goThere')}</Link></Notice>}
         {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
       </Card>
       {boards.length === 0 && <p className="text-sm text-muted">{t('boards.empty')}</p>}

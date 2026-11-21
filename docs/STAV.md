@@ -944,3 +944,17 @@ Nová stránka Správa → Zprávy členům: příjemci podle rolí, přihláše
 - Cizí karty se dál neukážou: jen ty odkryté při showdownu a karty, které si autor sám odkryl (rozhoduje server, `handDetailShared`). Do kanálu, kam uživatel nesmí psát, se handa nepošle (hlídá chat).
 - Sdílení ze Statistik se nemění (hlavní chat, karta s přehrávačem).
 - Technicky: `share(..., { channelId, simple })` posílá značku `{{karty:id}}` místo `{{ruka:id}}`; klient ji kreslí jako `HandCardsLine`. Test v `shared-hands.test.ts`. Ověřeno u cash stolu v místní aplikaci.
+
+### Nastavení: prokliky na související nastavení a stránky (21. 11. 2026)
+- **Zadání:** kdykoli karta nastavení zmiňuje jiné nastavení nebo místo, kde se věc nastavuje, má se tam dát prokliknout.
+- **Prověrka:** skriptem prošlo všech 667 nastavení. Zhruba 70 nápověd odkazuje na jiné nastavení nebo na stránku Správy a 94 nastavení závisí na jiném (z toho 2 leží v jiné kartě).
+- **Nově v nápovědě každého nastavení (po klepnutí na „?“) řádek „Souvisí“:**
+  - **→ jiné nastavení v tomtéž formuláři:** přepne oddíl, rozbalí kartu i podskupinu, dojede na řádek a zvýrazní ho. Nastavení schované vypnutou závislostí vede na to, které ho zapíná.
+  - **↗ nastavení jinde:** osobní nastavení na stránku Osobní nastavení, globální do Globálního nastavení, herní parametr do Šablon. Odkaz na Správu vidí jen ten, kdo tam smí.
+  - **↗ stránka Správy** (Šablony, Struktury, Veřejné přehledy, Roční statistika, Finance, Pokladna, Logo, Napojení ven, AI asistent, Hlasatel, TV, E-mail, Tajné údaje).
+- **Odkaz přímo na nastavení:** adresa s `?nastaveni=klíč` otevře formulář rovnou na daném řádku (používají ho hlášky „funkce je vypnutá“ u Veřejných přehledů a Roční statistiky).
+- **Chyba, která se týká více nastavení,** má u sebe proklik na ta ostatní.
+- **Odkud se prokliky berou:** ručně zapsaná mapa `SETTING_LINKS` v `packages/shared/src/settings/links.ts` a k ní samy od sebe závislosti ze schématu, pokud leží v jiné kartě. Test hlídá, že každý cíl existuje a že nápověda, která jmenuje stránku Správy, proklik má.
+- **Mimo formulář nastavení** dostaly odkaz: poznámka v Globálním nastavení (Šablony), varování u hlasu Google (Tajné údaje), poznámka u pořadí panelů (Osobní nastavení).
+- Testy: `packages/shared/src/settings/links.test.ts`, `apps/web/src/settings/links.test.ts`. Ověřeno v Globálním nastavení (proklik mezi oddíly i přes adresu).
+- Poznámka: `pnpm lint` hlásí jednu starší chybu v `apps/web/src/ui.tsx:409` (chybějící závislosti efektu), s touto změnou nesouvisí.

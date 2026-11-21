@@ -1,3 +1,4 @@
+import { Link } from '../../router';
 import { useCallback, useEffect, useState } from 'react';
 import { renderTemplate, t, type SettingValue } from '@kb/shared';
 import { AnnouncerPlayer, pickVoice } from '../../announcer/engine';
@@ -159,7 +160,7 @@ export function AnnouncerAdminPage() {
 
       <Card title={t('announcer.source.google')}>
         <div className="flex flex-col gap-3">
-          <p className="text-sm text-muted">{t('announcer.googleWarning')}</p>
+          <p className="text-sm text-muted">{t('announcer.googleWarning')}{" "}<Link to="/admin/tajne-udaje" className="underline">↗ {t('admin.secrets')}</Link></p>
           <div className="flex flex-wrap items-end gap-3">
             {text('announcer.googleVoice', t('announcer.googleVoice'))}
             <Button
