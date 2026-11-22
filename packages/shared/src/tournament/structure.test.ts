@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatStructure, generateStructure, parseStructure, StructureError } from './blinds.js';
-import { balancePercents, BP, computePayouts, defaultPercents, legacyPercentsFor, paidPlaces, parsePercents, percentsFor, PayoutError } from './payouts.js';
+import { balancePercents, BP, computePayouts, defaultPercents, legacyPercentsFor, paidPlaces, parsePercents, percentsFor, PayoutError, roundingIssue } from './payouts.js';
 
 describe('struktura blindů', () => {
   it('rozebere zápis s ante i bez a vrátí ho zpět', () => {
@@ -154,5 +154,27 @@ describe('výplaty', () => {
         if (k !== idx && locked[k]) expect(r[k]).toBe(p[k]);
       }
     }
+  });
+});
+
+describe('upozornění na hrubé zaokrouhlení výher', () => {
+  const top3 = defaultPercents(3);
+  it('bez zaokrouhlení a při rozumném zaokrouhlení se nehlásí nic', () => {
+    expect(roundingIssue(300, top3, { roundTo: 1, remainder: 'house' })).toBeNull();
+    expect(roundingIssue(1000, top3, { roundTo: 100, remainder: 'first' })).toBeNull();
+    expect(roundingIssue(950, top3, { roundTo: 50, remainder: 'house' })).toBeNull();
+    expect(roundingIssue(0, top3, { roundTo: 100, remainder: 'first' })).toBeNull();
+  });
+  it('placené místo bez výhry se ohlásí (pool 300, zaokrouhlení 100, tři místa)', () => {
+    expect(computePayouts(300, top3, { roundTo: 100, remainder: 'house' })).toEqual({ amounts: [100, 0, 0], toHouse: 200 });
+    expect(roundingIssue(300, top3, { roundTo: 100, remainder: 'house' })).toEqual({ emptyPlaces: 2, houseExcess: 200 });
+    expect(roundingIssue(300, top3, { roundTo: 100, remainder: 'first' })).toEqual({ emptyPlaces: 2, houseExcess: 0 });
+  });
+  it('herna, která si ze zaokrouhlení nechá víc než poslední placené místo, se ohlásí', () => {
+    expect(computePayouts(950, top3, { roundTo: 100, remainder: 'house' })).toEqual({ amounts: [400, 200, 100], toHouse: 250 });
+    expect(roundingIssue(950, top3, { roundTo: 100, remainder: 'house' })).toEqual({ emptyPlaces: 0, houseExcess: 250 });
+  });
+  it('místo s nulovým podílem ve vlastní tabulce se za prázdné nepočítá', () => {
+    expect(roundingIssue(1000, [7000, 3000, 0], { roundTo: 100, remainder: 'first' })).toBeNull();
   });
 });

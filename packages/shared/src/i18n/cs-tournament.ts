@@ -2035,6 +2035,8 @@ export const csTournament: Record<string, string> = {
   'settings.tournament.payoutRemainder.option.first': 'Připadne vítězi',
   'settings.tournament.payoutRemainder.option.house': 'Připadne herně',
   'settings.tournament.payoutRemainder.option.spread': 'Rozdělí se po jednotkách od 1. místa',
+  'settings.tournament.payoutRoundWarning.label': 'Upozornit na příliš hrubé zaokrouhlení výher',
+  'settings.tournament.payoutRoundWarning.help': 'Při zakládání turnaje a v šabloně upozorní, když by kvůli zaokrouhlení některé placené místo nedostalo nic, nebo by herně ze zaokrouhlení připadlo víc než poslednímu placenému místu. Je to jen upozornění u rozpisu výplat, na výplaty samotné nemá vliv. Výchozí je vypnuto.',
 
   'template.tour-vlastni.name': 'Turnaj: vlastní nastavení',
   'template.tour-vlastni.description': 'Prázdný základ s výchozími hodnotami. Celý turnaj si nastavíte v podrobném nastavení.',

@@ -139,6 +139,28 @@ export function computePayouts(pool: number, percents: number[], opt: { roundTo:
   return { amounts, toHouse };
 }
 
+export interface RoundingIssue {
+  /** Kolik placených míst nedostane nic. */
+  emptyPlaces: number;
+  /** Kolik si ze zaokrouhlení nechá herna (jen když je to víc než výhra posledního placeného místa, jinak 0). */
+  houseExcess: number;
+}
+
+/**
+ * Zaokrouhlení příliš hrubé na daný prize pool: některé placené místo nedostane nic, nebo herně ze zaokrouhlení připadne víc
+ * než poslednímu placenému místu. Výplaty tím nejsou špatně (jsou přesně podle nastavení), jen se to snadno nastaví omylem.
+ * Vrací `null`, když je vše v pořádku nebo se nezaokrouhluje.
+ */
+export function roundingIssue(pool: number, percents: number[], opt: { roundTo: number; remainder: RemainderRule }): RoundingIssue | null {
+  if (Math.floor(opt.roundTo) <= 1 || pool <= 0) return null;
+  const r = computePayouts(pool, percents, opt);
+  const paid = r.amounts.filter((_, i) => percents[i]! > 0);
+  if (paid.length === 0) return null;
+  const emptyPlaces = paid.filter((x) => x === 0).length;
+  const houseExcess = r.toHouse > Math.min(...paid) ? r.toHouse : 0;
+  return emptyPlaces > 0 || houseExcess > 0 ? { emptyPlaces, houseExcess } : null;
+}
+
 /**
  * Posuvníky s dorovnáním na 100 %: změna jednoho místa se promítne do ostatních neuzamčených
  * (poměrně podle jejich současné hodnoty). Uzamčená místa se nemění.

@@ -772,6 +772,7 @@ const tournament: SettingDef[] = [
   text('tournament.payoutCustom', { category: 'tournamentPayout', mutability: S, appliesTo: 'tournament', dependsOn: { key: 'tournament.payoutPreset', equals: 'custom' } }, '50,30,20', 200),
   int('tournament.payoutRoundTo', { category: 'tournamentPayout', mutability: S, unit: 'currency', appliesTo: 'tournament' }, 1, 1, 1_000_000),
   choice('tournament.payoutRemainder', { category: 'tournamentPayout', mutability: S, appliesTo: 'tournament' }, 'first', ['first', 'house', 'spread']),
+  bool('tournament.payoutRoundWarning', { category: 'tournamentPayout', mutability: A, appliesTo: 'tournament' }, false),
 ];
 
 /** Osobní nastavení hráče (zobrazení a ovládání). */

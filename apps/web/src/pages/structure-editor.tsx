@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { computePayouts, estimateTournament, formatStructure, generateStructure, isVisible, labelKey, optionKey, parseStructure, percentsFor, scopeAllowed, scaleStructure, STRUCTURE_PRESETS, t, type Level, type PayoutPreset, type SettingValue, type SettingValues } from '@kb/shared';
+import { computePayouts, estimateTournament, formatStructure, generateStructure, isVisible, labelKey, optionKey, parseStructure, percentsFor, roundingIssue, scopeAllowed, scaleStructure, STRUCTURE_PRESETS, t, type Level, type PayoutPreset, type SettingValue, type SettingValues } from '@kb/shared';
 import { get } from '../api';
 import { registry } from '../settings';
 import { can, useSession } from '../session';
-import { Button, Card, DataTable, NumInput, Td } from '../ui';
+import { Button, Card, DataTable, Notice, NumInput, Td } from '../ui';
 import { StructureDialog, type BlindStructure } from './admin/structures';
 
 type Set = (k: string, v: SettingValue) => void;
@@ -335,7 +335,33 @@ export function MoneyPreview({ values }: { values: SettingValues; set?: Set }) {
       return null;
     }
   }, [values, n, total]);
+  // Volitelné upozornění (nastavení „Upozornit na příliš hrubé zaokrouhlení výher“): projde všechny možné počty hráčů a ohlásí první, kde zaokrouhlení vadí.
+  const roundWarning = useMemo(() => {
+    if (values['tournament.payoutRoundWarning'] !== true) return null;
+    const opt = { roundTo: Number(values['tournament.payoutRoundTo']), remainder: values['tournament.payoutRemainder'] as 'first' | 'house' | 'spread' };
+    try {
+      for (let k = Math.max(2, Math.min(seats, Number(values['tournament.minPlayers']) || 2)); k <= seats; k++) {
+        const poolK = Math.max(perPlayer * k, guarantee);
+        const issue = roundingIssue(poolK, percentsFor(values['tournament.payoutPreset'] as PayoutPreset, String(values['tournament.payoutCustom'] ?? ''), k), opt);
+        if (issue) return { n: k, pool: poolK, unit: opt.roundTo, ...issue };
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }, [values, seats, perPlayer, guarantee]);
   return (
+    <>
+    {roundWarning && (
+      <Notice kind="warning">
+        {t('money.roundWarning', {
+          unit: roundWarning.unit,
+          n: roundWarning.n,
+          pool: roundWarning.pool,
+          what: [roundWarning.emptyPlaces > 0 ? t('money.roundWarning.empty') : '', roundWarning.houseExcess > 0 ? t('money.roundWarning.house', { amount: roundWarning.houseExcess }) : ''].filter(Boolean).join(t('money.roundWarning.and')),
+        })}
+      </Notice>
+    )}
     <Fold title={t('money.title')} summary={t('money.playerPays', { total: buyIn + fee, buyIn, fee })}>
       <div className="flex flex-col gap-3">
         <label className="flex items-center gap-1 text-sm">
@@ -369,6 +395,7 @@ export function MoneyPreview({ values }: { values: SettingValues; set?: Set }) {
         )}
       </div>
     </Fold>
+    </>
   );
 }
 
