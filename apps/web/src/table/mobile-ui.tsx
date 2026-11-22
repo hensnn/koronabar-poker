@@ -14,9 +14,10 @@ import { type MobileWidget } from './mobile-order';
 
 /**
  * Horní lišta mobilního rozložení stolu: zpět, krátký název (blindy nebo turnaj), ikony zvolené pro právě zobrazenou obrazovku
- * (zalomí se do dalšího řádku, když se nevejdou) a pevná nabídka ☰, kde jsou všechny nástroje.
+ * (zalomí se do dalšího řádku, když se nevejdou) a napevno ozubené kolo ⚙️ (všechna nastavení u stolu) a nabídka ☰ (všechny nástroje).
  */
-export function MobileBar({ backTo, title, items, onMenu }: { backTo: string; title: string; items: ReactNode[]; onMenu: () => void }) {
+export function MobileBar({ backTo, title, items, onSettings, onMenu }: { backTo: string; title: string; items: ReactNode[]; onSettings: () => void; onMenu: () => void }) {
+  const btn = 'tk-mbar-btn relative rounded-md border border-line bg-surface';
   return (
     <div className="tk-mbar flex flex-wrap items-center gap-1" role="toolbar" aria-label={t('table.m.bar')}>
       <Link to={backTo} className="tk-mbar-btn rounded-md border border-line bg-surface text-center" aria-label={t('table.backToLobby')} title={t('table.backToLobby')}>
@@ -24,7 +25,10 @@ export function MobileBar({ backTo, title, items, onMenu }: { backTo: string; ti
       </Link>
       <strong className="min-w-0 flex-1 truncate text-sm">{title}</strong>
       {items}
-      <button className="tk-mbar-btn relative rounded-md border border-line bg-surface" onClick={onMenu} aria-label={t('table.m.menu')} title={t('table.m.menu')}>
+      <button className={btn} onClick={onSettings} aria-label={t('table.settings.title')} title={t('table.settings.title')}>
+        ⚙️
+      </button>
+      <button className={btn} onClick={onMenu} aria-label={t('table.m.menu')} title={t('table.m.menu')}>
         ☰
       </button>
     </div>
@@ -108,7 +112,7 @@ export function MobileMid({ view, mine, inBb: _inBb, offset, log, tableId }: { v
   return <div className="tk-mid flex flex-col gap-1.5">{order.s1.map((id) => parts[id])}</div>;
 }
 
-/** Rychlá úprava měřítka prvků na stole (📐 v nabídce ☰): náhled je okamžitý, uloží se po puštění posuvníku. */
+/** Rychlá úprava měřítka prvků na stole (oddíl „Velikost a rozložení“ v nastavení u stolu): náhled je okamžitý, uloží se po puštění posuvníku. */
 export function MobileScalePanel({ seatCount }: { seatCount: number }) {
   const values = useSettings().values;
   const landscape = useLandscapePhone();

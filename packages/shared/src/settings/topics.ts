@@ -41,10 +41,13 @@ export function homeTopics(device: 'phone' | 'desktop'): PersonalTopic[] {
   return ['table', 'sound', 'notify', 'look', device, 'advanced'];
 }
 
-/** Okno „Nastavení u stolu“ (ozubené kolo): nejčastější přepínače podle zařízení, v tomto pořadí. */
+/**
+ * Okno „Nastavení u stolu“ (ozubené kolo): nejčastější přepínače podle zařízení, v tomto pořadí.
+ * Zvuk tu není: na počítači je v liště stolu pod 🔊, na telefonu má v tomtéž okně vlastní oddíl se všemi přepínači.
+ */
 export const TABLE_QUICK: Readonly<Record<'phone' | 'desktop', readonly string[]>> = {
-  phone: ['ui.sfxEnabled', 'ui.vibrate', 'ui.hideMyCards', 'ui.mobileTurnAlert'],
-  desktop: ['ui.sfxEnabled', 'ui.hideMyCards', 'ui.hotkeysEnabled', 'ui.betChips'],
+  phone: ['ui.vibrate', 'ui.hideMyCards', 'ui.mobileTurnAlert'],
+  desktop: ['ui.hideMyCards', 'ui.hotkeysEnabled', 'ui.betChips'],
 };
 
 /** Karta „Rychlé“ na úvodní obrazovce: nejčastěji přepínaná nastavení, v tomto pořadí. */

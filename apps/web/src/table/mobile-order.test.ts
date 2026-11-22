@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultOrder, effectiveOrder, forLandscape, mainIndex, screenLayout, MOBILE_WIDGETS, moveItem, moveToZone, parseMobileOrder, serializeOrder, toggleToolScreen, toolScreens, ZONES, zoneOf } from './mobile-order';
+import { defaultOrder, effectiveOrder, forLandscape, mainIndex, screenLayout, MOBILE_WIDGETS, moveItem, moveToZone, parseMobileOrder, serializeOrder, toggleToolScreen, toolScreens, TOOL_IDS, ZONES, zoneOf } from './mobile-order';
 
 const everywhereOnce = (o: ReturnType<typeof parseMobileOrder>) => {
   const all = ZONES.flatMap((z) => o[z]);
@@ -71,19 +71,37 @@ describe('rozmístění widgetů na telefonu', () => {
     const next = { ...o, s1: moveItem(o.s1, 'events', -1) };
     expect(parseMobileOrder(serializeOrder(next)).s1).toEqual(['timer', 'events', 'best']);
   });
-  it('ikony v liště: výchozí jsou historie, pauza, chat a info na všech obrazovkách, ostatní jen v nabídce', () => {
+  it('ikony v liště: výchozí jsou historie, pauza a chat na všech obrazovkách, ostatní jen v nabídce', () => {
     const o = parseMobileOrder('');
     expect(toolScreens(o, 'history')).toEqual([1, 2, 3]);
-    expect(toolScreens(o, 'settlement')).toEqual([]);
+    expect(toolScreens(o, 'pause')).toEqual([1, 2, 3]);
+    expect(toolScreens(o, 'chat')).toEqual([1, 2, 3]);
+    expect(toolScreens(o, 'money')).toEqual([]);
     expect(toolScreens(o, 'w:best')).toEqual([1, 2, 3]);
-    expect(toolScreens(parseMobileOrder('', { 'ui.mobileAllIcons': true }), 'settlement')).toEqual([1, 2, 3]);
+    expect(toolScreens(parseMobileOrder('', { 'ui.mobileAllIcons': true }), 'money')).toEqual([1, 2, 3]);
+  });
+  it('informace o hře: ikona v liště jen tehdy, když nemají vlastní obrazovku; volba hráče má přednost', () => {
+    const three = parseMobileOrder('');
+    expect(zoneOf(three, 'info')).toBe('s2');
+    expect(toolScreens(three, 'info')).toEqual([]);
+    const one = effectiveOrder({ ...three, screens: 1 });
+    expect(one.icon).toContain('info');
+    expect(toolScreens(one, 'info')).toEqual([1]);
+    expect(toolScreens(forLandscape(parseMobileOrder('', {}, true)), 'info')).toEqual([1]);
+    expect(toolScreens(toggleToolScreen(three, 'info', 2), 'info')).toEqual([2]);
+    expect(toolScreens({ ...one, tools: { info: [] } }, 'info')).toEqual([]);
+  });
+  it('nastavení, zvuk, velikost, rozložení a vyúčtování už mezi volitelné ikony nepatří: uložená volba se zahodí', () => {
+    expect([...TOOL_IDS]).toEqual(['history', 'pause', 'chat', 'info', 'money', 'fullscreen', 'share', 'poll', 'assistant']);
+    const raw = JSON.stringify({ v: 4, screens: 3, tools: { settings: [1], sound: [1, 2], scale: [3], layout: [1], settlement: [2], money: [2] }, s1: ['timer'], s2: ['info'], s3: ['chat'], icon: [], hidden: [] });
+    expect(parseMobileOrder(raw).tools).toEqual({ money: [2] });
   });
   it('ikona se zapíná po obrazovkách, volba se uloží a načte, při méně obrazovkách se čísla srovnají', () => {
     let o = parseMobileOrder('');
-    o = toggleToolScreen(o, 'settlement', 2);
+    o = toggleToolScreen(o, 'money', 2);
     o = toggleToolScreen(o, 'history', 1);
     const back = parseMobileOrder(serializeOrder(o));
-    expect(toolScreens(back, 'settlement')).toEqual([2]);
+    expect(toolScreens(back, 'money')).toEqual([2]);
     expect(toolScreens(back, 'history')).toEqual([2, 3]);
     expect(toolScreens({ ...back, screens: 2 }, 'history')).toEqual([2]);
     expect(toolScreens({ ...back, screens: 1 }, 'history')).toEqual([1]);

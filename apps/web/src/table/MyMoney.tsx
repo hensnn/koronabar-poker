@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { TableInfo, TableView } from '@kb/game-core';
 import { t } from '@kb/shared';
-import { get } from '../api';
+import { errorText, get } from '../api';
 import { useSession } from '../session';
-import { Button, Modal } from '../ui';
+import { Button, DataTable, Modal, Notice, Tabs, Td } from '../ui';
 import { formatAmount, tableMoney } from './format';
 import { useTournamentInfo, type TournamentInfo } from './InfoCard';
 import { cashMoney, currentLadderRow, payoutLadder, signOf, stackValue } from './my-money';
@@ -22,20 +22,73 @@ function Line({ label, value, hint, strong }: { label: string; value: string; hi
 }
 
 /**
- * Okno „Moje peníze“: kolik jsem do hry vložil, kolik mám a kolik je to v plusu nebo v mínusu; v turnaji navíc bounty a přehled,
- * kolik budu v plusu nebo v mínusu podle toho, na kterém místě skončím. Záměrně stručné.
+ * Okno „Peníze“ u stolu. Záložka Moje peníze: kolik jsem do hry vložil, kolik mám a kolik je to v plusu nebo v mínusu; v turnaji navíc bounty
+ * a přehled, kolik budu v plusu nebo v mínusu podle toho, na kterém místě skončím. U cash stolu je druhá záložka Vyúčtování stolu
+ * (kdo je kolik v plusu a jak se nejsnáz vyrovnat). Kdo u cash stolu nesedí, vidí rovnou vyúčtování. Záměrně stručné.
  */
-export function MyMoneyDialog({ view, tableId, tournamentId, onClose }: { view: TableView; tableId: string; tournamentId: string | null; onClose: () => void }) {
+export function MyMoneyDialog({ view, tableId, tournamentId, seated, onClose }: { view: TableView; tableId: string; tournamentId: string | null; /** Sedím u tohoto stolu (cash). */ seated: boolean; onClose: () => void }) {
   const { me } = useSession();
   const tour = useTournamentInfo(tournamentId);
   const info = view.info;
+  const [tab, setTab] = useState<'mine' | 'settlement'>(tournamentId || seated ? 'mine' : 'settlement');
   return (
-    <Modal title={t('table.money.title')} onClose={onClose}>
+    <Modal title={t('table.money.short')} onClose={onClose}>
       <div className="flex flex-col gap-3">
-        {tournamentId ? <TournamentMoney view={view} info={info} tour={tour} userId={me?.user.id} /> : <CashMoneyBody view={view} info={info} tableId={tableId} userId={me?.user.id} />}
+        {!tournamentId && (
+          <Tabs
+            tabs={[
+              { id: 'mine' as const, label: t('table.money.title') },
+              { id: 'settlement' as const, label: t('table.settlement') },
+            ]}
+            value={tab}
+            onChange={setTab}
+          />
+        )}
+        {tournamentId ? <TournamentMoney view={view} info={info} tour={tour} userId={me?.user.id} /> : tab === 'mine' ? <CashMoneyBody view={view} info={info} tableId={tableId} userId={me?.user.id} /> : <SettlementBody tableId={tableId} />}
         <Button onClick={onClose}>{t('table.close')}</Button>
       </div>
     </Modal>
+  );
+}
+
+interface Settlement {
+  balances: Record<string, number>;
+  transfers: { from: string; to: string; amount: number }[];
+  names: Record<string, string>;
+  note: string;
+}
+
+/** Vyúčtování cash stolu: výsledek každého hráče a nejmenší počet převodů, kterými se hráči vyrovnají. */
+function SettlementBody({ tableId }: { tableId: string }) {
+  const [data, setData] = useState<Settlement | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    get<Settlement>(`/api/tables/${tableId}/settlement`).then(setData).catch((e) => setError(errorText(e)));
+  }, [tableId]);
+  if (error) return <Notice kind="error">{error}</Notice>;
+  if (!data) return <p className="text-muted">…</p>;
+  return (
+    <>
+      <DataTable head={[t('settlement.player'), t('settlement.result')]}>
+        {Object.entries(data.balances).map(([id, v]) => (
+          <tr key={id}>
+            <Td>{data.names[id] ?? id}</Td>
+            <Td className={`font-mono ${v >= 0 ? 'text-success' : 'text-danger'}`}>{v > 0 ? `+${v}` : v}</Td>
+          </tr>
+        ))}
+      </DataTable>
+      <h3 className="font-medium">{t('settlement.transfers')}</h3>
+      {data.transfers.length === 0 ? (
+        <p className="text-muted">{t('settlement.none')}</p>
+      ) : (
+        <ul className="flex flex-col gap-1">
+          {data.transfers.map((x, i) => (
+            <li key={i}>{t('settlement.transfer', { from: data.names[x.from] ?? x.from, to: data.names[x.to] ?? x.to, amount: x.amount })}</li>
+          ))}
+        </ul>
+      )}
+      <p className="text-sm text-muted">{data.note}</p>
+    </>
   );
 }
 

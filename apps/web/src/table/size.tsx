@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { t } from '@kb/shared';
 import { ScaleLockButtons } from '../scale-lock-button';
 import { saveUserSetting, useSettings } from '../settings';
-import { Button, useEscape } from '../ui';
+import { Button } from '../ui';
 
 const H = 'ui.tableHeightPercent';
 const A = 'ui.tableAreaWidthPercent';
@@ -63,32 +63,21 @@ export function useTableSize(): { h: number; a: number } {
   return { h: l.h ?? Number(values[H] ?? 100), a: l.a ?? Number(values[A] ?? 100) };
 }
 
-/** Tlačítko 📐 v liště stolu: otevře malé okno s posuvníky (plocha hry a velikost stolu). */
-export function TableSizeButton({ iconOnly }: { iconOnly: boolean }) {
-  const [open, setOpen] = useState(false);
+/** Velikost stolu na počítači (oddíl „Velikost a rozložení“ v nastavení u stolu): plocha hry, velikost stolu a měřítko okna. Náhled je okamžitý. */
+export function TableSizePanel() {
   const size = useTableSize();
   const align = String(useSettings().values[ALIGN] ?? 'center');
   const fit = useSettings().values[FIT] === true;
-  const box = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [open]);
-  useEscape(open, () => setOpen(false));
   const commit = (key: string) => {
     const value = size[field(key)];
     void saveUserSetting(key, value).finally(() => publish({ ...live, [field(key)]: undefined }));
   };
   const slider = (key: string, label: string) => (
     <label className="flex items-center gap-2 text-sm">
-      <span className="w-14">{label}</span>
+      <span className="w-24 shrink-0">{label}</span>
       <input
         type="range"
-        className="w-36"
+        className="min-w-0 flex-1"
         min={50}
         max={100}
         step={5}
@@ -98,43 +87,38 @@ export function TableSizeButton({ iconOnly }: { iconOnly: boolean }) {
         onPointerUp={() => commit(key)}
         onKeyUp={() => commit(key)}
       />
-      <span className="w-10 text-right font-mono">{size[field(key)]} %</span>
+      <span className="w-12 text-right font-mono">{size[field(key)]} %</span>
     </label>
   );
   return (
-    <span ref={box} className="relative">
-      <Button className={iconOnly ? 'px-2' : ''} aria-haspopup="dialog" aria-expanded={open} title={t('table.size')} aria-label={t('table.size')} onClick={() => setOpen((v) => !v)}>
-        📐{iconOnly ? '' : ` ${t('table.size')}`}
-      </Button>
-      {open && (
-        <div role="dialog" aria-label={t('table.size')} className="absolute left-0 top-full z-30 mt-1 flex w-max flex-col gap-2 rounded-md border border-line bg-surface p-3 shadow-lg">
-          <p className="max-w-64 text-xs text-muted">{t('table.size.help')}</p>
-          {slider(A, t('table.size.area'))}
-          <div role="group" aria-label={t('settings.ui.tableAreaAlign.label')} className="flex gap-1">
-            {(['left', 'center', 'right'] as const).map((a) => (
-              <Button key={a} className={align === a ? 'border-primary bg-raised' : ''} aria-pressed={align === a} onClick={() => void saveUserSetting(ALIGN, a)}>
-                {t(`table.size.align.${a}`)}
-              </Button>
-            ))}
-          </div>
-          {slider(H, t('table.size.height'))}
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={fit} onChange={(e) => void saveUserSetting(FIT, e.target.checked)} />
-            {t('table.size.fit')}
-          </label>
-          <Button
-            onClick={() => {
-              void saveUserSetting(H, 100);
-              void saveUserSetting(A, 100);
-              void saveUserSetting(ALIGN, 'center');
-              void saveUserSetting(FIT, false);
-            }}
-          >
-            {t('table.size.reset')}
+    <div role="group" aria-label={t('table.size')} className="flex flex-col gap-2">
+      <p className="text-xs text-muted">{t('table.size.help')}</p>
+      {slider(A, t('table.size.area'))}
+      <div role="group" aria-label={t('settings.ui.tableAreaAlign.label')} className="flex flex-wrap gap-1">
+        {(['left', 'center', 'right'] as const).map((a) => (
+          <Button key={a} className={align === a ? 'border-primary bg-raised' : ''} aria-pressed={align === a} onClick={() => void saveUserSetting(ALIGN, a)}>
+            {t(`table.size.align.${a}`)}
           </Button>
-          <ScaleLockButtons />
-        </div>
-      )}
-    </span>
+        ))}
+      </div>
+      {slider(H, t('table.size.height'))}
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={fit} onChange={(e) => void saveUserSetting(FIT, e.target.checked)} />
+        {t('table.size.fit')}
+      </label>
+      <div>
+        <Button
+          onClick={() => {
+            void saveUserSetting(H, 100);
+            void saveUserSetting(A, 100);
+            void saveUserSetting(ALIGN, 'center');
+            void saveUserSetting(FIT, false);
+          }}
+        >
+          {t('table.size.reset')}
+        </Button>
+      </div>
+      <ScaleLockButtons />
+    </div>
   );
 }

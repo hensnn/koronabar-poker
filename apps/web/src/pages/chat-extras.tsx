@@ -117,29 +117,32 @@ export function RichBody({ body }: { body: string }) {
   return <div className="whitespace-pre-wrap break-words">{parts}</div>;
 }
 
-/** Tlačítko „Sdílet v chatu“: pošle do hlavního kanálu kartu turnaje nebo stolu. */
-export function ShareToChat({ kind, id, iconOnly = false }: { kind: 'turnaj' | 'stul'; id: string; /** Jen ikona s popisem při najetí (úsporná lišta u stolu). */ iconOnly?: boolean }) {
+/**
+ * Sdílení turnaje nebo stolu do hlavního kanálu: vrátí funkci, která pošle kartu a ohlásí výsledek textem,
+ * nebo `null`, když hlavní kanál není k dispozici.
+ */
+export function useShareToChat(kind: 'turnaj' | 'stul', id: string): (() => Promise<{ ok: boolean; text: string }>) | null {
   const { channels } = useChatStore();
-  const [msg, setMsg] = useState('');
   const main = channels.find((c) => c.key === 'hospoda') ?? channels.find((c) => c.kind === 'public');
   if (!main) return null;
+  return async () => {
+    try {
+      await sendMessage(main.id, `{{${kind}:${id}}}`);
+      return { ok: true, text: t('chat.shared') };
+    } catch (e) {
+      return { ok: false, text: errorText(e) };
+    }
+  };
+}
+
+/** Tlačítko „Sdílet v chatu“: pošle do hlavního kanálu kartu turnaje nebo stolu. */
+export function ShareToChat({ kind, id }: { kind: 'turnaj' | 'stul'; id: string }) {
+  const share = useShareToChat(kind, id);
+  const [msg, setMsg] = useState('');
+  if (!share) return null;
   return (
     <>
-      <Button
-        className={iconOnly ? 'px-2' : ''}
-        title={t('chat.share')}
-        aria-label={t('chat.share')}
-        onClick={async () => {
-          try {
-            await sendMessage(main.id, `{{${kind}:${id}}}`);
-            setMsg(t('chat.shared'));
-          } catch (e) {
-            setMsg(errorText(e));
-          }
-        }}
-      >
-        {iconOnly ? '💬' : t('chat.share')}
-      </Button>
+      <Button onClick={async () => setMsg((await share()).text)}>{t('chat.share')}</Button>
       {msg && (
         <span role="status" className="text-sm text-muted">
           {msg}

@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode, Fragment } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode, Fragment } from 'react';
 import { TablePolls } from './polls';
 import { PollEditor } from './poll-editor';
 import { navigate } from '../router';
 import { can, useSession } from '../session';
-import { ShareToChat } from './chat-extras';
+import { useShareToChat } from './chat-extras';
 import { t } from '@kb/shared';
 import { errorText, get, post } from '../api';
 import { loadChannels, useChatStore } from '../chat-store';
@@ -13,24 +13,24 @@ import { defaultOf, saveUserSetting, useSettings } from '../settings';
 import { mobileScale, useFollowPhoneProfile, useLandscapePhone, useMobileAttribute, useMobileLayout, useMobileOrder } from '../table/mobile';
 import { TableScreen } from '../table/TableScreen';
 import { setTableFormat } from '../table/format';
-import { Panel, PanelSettingsButton } from '../table/Panel';
+import { Panel } from '../table/Panel';
 import { MobilePager, MobileScreen, MobileWidgetDrawer } from '../table/MobilePager';
 import { MobileOrderEditor, WIDGET_TITLE_KEY } from '../table/MobileOrderEditor';
 import { MyMoneyDialog } from '../table/MyMoney';
-import { TOOL_ICON, TOOL_IDS, TOOL_TITLE_KEY, mainIndex, screenLayout, toolScreens, WIDGET_ICON, zoneOf, type MobileWidget, type ToolId } from '../table/mobile-order';
+import { TOOL_ICON, TOOL_IDS, mainIndex, screenLayout, toolScreens, WIDGET_ICON, zoneOf, type MobileWidget, type ToolId } from '../table/mobile-order';
 import { TournamentBanner } from '../table/TablePanel';
-import { TableSizeButton, useTableSize } from '../table/size';
-import { MobileBar, MobileScalePanel } from '../table/mobile-ui';
+import { useTableSize } from '../table/size';
+import { MobileBar } from '../table/mobile-ui';
 import { TableWidgetsProvider, useHiddenSides } from '../table/widgets';
 import { Resizable } from '../table/resizable';
 import { HandHistory } from '../table/HandHistory';
-import { TableSettingsModal, useTableSettingsRequest } from '../table/TableSettings';
+import { TableSettingsModal } from '../table/TableSettings';
 import { SoundPalette } from './sounds';
 import { scaledPx, useScaleFactor } from '../scale-lock';
 import { ScaleLockButton } from '../scale-lock-button';
 import { SoundMenu } from '../sound-menu';
-import { AssistantToolButton } from './assistant';
-import { Button, DataTable, ErrorToast, Modal, Notice, Td, useEscape } from '../ui';
+import { openAssistant, useAssistantAvailable } from './assistant';
+import { Button, ErrorToast, Modal, useEscape } from '../ui';
 import { ChatPanel } from './chat';
 import { DealPanel } from './deal';
 import { useFeatures } from '../features';
@@ -61,18 +61,14 @@ export function TablePage({ tableId }: { tableId: string }) {
   const settings = useSettings();
   const store = useChatStore();
   const features = useFeatures();
-  const [showSettlement, setShowSettlement] = useState(false);
   const [showMoney, setShowMoney] = useState(false);
   const [drawer, setDrawer] = useState<string | null>(null);
   useEscape(drawer !== null, () => setDrawer(null));
-  // Okno „Nastavení u stolu“ (ozubené kolo): otevírá se z lišty, z nabídky ☰ i z widgetu O hře.
+  // Okno „Nastavení u stolu“: jediné ozubené kolo v liště stolu (na počítači i na telefonu).
   const [tableSettings, setTableSettings] = useState(false);
-  useTableSettingsRequest(useCallback(() => setTableSettings(true), []));
   const [focus, setFocus] = useState(false);
   const [history, setHistory] = useState(false);
   const hiddenSides = useHiddenSides();
-  const [more, setMore] = useState(false);
-  const moreRef = useKeepInView<HTMLDivElement>(more);
   const mobile = useMobileLayout();
   // Obrazovky na telefonu: 0 = stůl s ovládacím panelem, další se listují prstem; rozmístění widgetů si volí hráč.
   const order = useMobileOrder();
@@ -177,7 +173,7 @@ export function TablePage({ tableId }: { tableId: string }) {
           unread: channel.unread,
           actions: (
             <button className="px-1" onClick={() => setDrawer('chat')} title={t('table.chatFull')} aria-label={t('table.chatFull')}>
-              ⛶
+              ↗
             </button>
           ),
           body: (
@@ -203,44 +199,84 @@ export function TablePage({ tableId }: { tableId: string }) {
           ),
         }
       : undefined;
-  // Okno „Moje peníze“: ikona se symbolem měny stolu; u cash stolu jen sedícímu hráči, v turnaji i tomu, kdo už vypadl (vidí, jak dopadl).
-  const moneyTool = !!view && (isTournament || seated);
-  const moneyIcon = tableInfo?.currencySymbol || '💰';
-  // Nástroje stolu: na širokém displeji v liště jen jako ikony s popisem při najetí, na telefonu pod tlačítkem „⋯“ s textem.
-  const renderTools = (iconOnly: boolean) => {
-    /** Jedno tlačítko lišty: ikona (a popisek v nabídce na telefonu), popis vždy i jako tooltip a pro čtečky. */
-    const tool = (icon: string, label: string, onClick: () => void, extra: { pressed?: boolean } = {}) => (
-      <Button className={iconOnly ? 'px-2' : ''} onClick={onClick} title={label} aria-label={label} aria-pressed={extra.pressed}>
-        {icon}
-        {iconOnly ? '' : ` ${label}`}
-      </Button>
-    );
-    return (
-      <>
-        {!isTournament && features.chat && <ShareToChat kind="stul" id={tableId} iconOnly={iconOnly} />}
-        {moneyTool && tool(moneyIcon, t('table.money.open'), () => setShowMoney(true))}
-        {!isTournament && tool('🧾', t('table.settlement'), () => setShowSettlement(true))}
-        {features.polls && can(me, 'anketa.vytvorit') && tool('🗳️', t('polls.tableCreate'), () => setPollOpen(true))}
-        {meSitting && (
-          <Button onClick={() => void tableApi.sitIn(tableId).catch(() => undefined)} title={t('table.sitIn')} aria-label={t('table.sitIn')}>
-            ▶ {t('table.sitIn')}
-          </Button>
-        )}
-        {othersSitting.length > 0 && (
-          <span className="rounded-md border border-warning px-2 py-1 text-sm" title={t('table.sitOutOthers', { names: othersSitting.join(', ') })}>
-            💤 {othersSitting.length}
-          </span>
-        )}
-        {!modern && canPause && view && tool(view.paused ? '▶' : '⏸', view.paused ? t('table.resume') : t('table.pause'), () => void togglePause(), { pressed: !!view.paused })}
-        {tool(mobile ? '🖥️' : '📱', mobile ? t('table.mobileOff') : t('table.mobileOn'), () => void saveUserSetting('ui.mobileLayout', mobile ? 'off' : 'on', true).catch(() => undefined))}
-        {!mobile && <TableSizeButton iconOnly={iconOnly} />}
-        {!modern && tool('📜', t('table.history'), () => setHistory(true))}
-        {tool('⚙️', t('table.settings.title'), () => setTableSettings(true))}
-        {tool(focus ? '⤡' : '⛶', focus ? t('table.fullscreenExit') : t('table.fullscreen'), () => setFocus((v) => !v), { pressed: focus })}
-      </>
-    );
+  // Okno „Peníze“: ikona se symbolem měny stolu. V turnaji moje peníze (i tomu, kdo už vypadl), u cash stolu moje peníze a vyúčtování stolu.
+  const moneyIcon = tableInfo?.currencySymbol || TOOL_ICON.money;
+  const shareTable = useShareToChat('stul', tableId);
+  const [toolNote, setToolNote] = useState('');
+  const assistantOk = useAssistantAvailable(features.assistant);
+  const sitInButton = meSitting ? (
+    <Button key="sitin" onClick={() => void tableApi.sitIn(tableId).catch(() => undefined)} title={t('table.sitIn')} aria-label={t('table.sitIn')}>
+      ▶ {t('table.sitIn')}
+    </Button>
+  ) : null;
+  const othersBadge =
+    othersSitting.length > 0 ? (
+      <span key="others" className="rounded-md border border-warning px-2 py-1 text-sm" title={t('table.sitOutOthers', { names: othersSitting.join(', ') })}>
+        💤 {othersSitting.length}
+      </span>
+    ) : null;
+  const drawerTitle = drawer === 'chat' ? t('table.chat') : drawer?.startsWith('w:') ? t(WIDGET_TITLE_KEY[drawer.slice(2) as MobileWidget]) : drawer === 'menu' ? t('table.m.menu') : t('table.panel');
+  /**
+   * Jeden popis každého nástroje stolu: z něj se dělá tlačítko v liště na počítači, ikona v liště na telefonu i řádek v nabídkách.
+   * Co se používá během hry, je v liště; nastavení (zvuk, velikost, rozložení) je celé pod ozubeným kolem; zbytek pod „Další“.
+   */
+  type ToolDef = { icon: string; label: string; /** Delší popis při najetí myší. */ hint?: string; onClick: () => void; pressed?: boolean; badge?: number };
+  const settingsTool: ToolDef = { icon: '⚙️', label: t('table.settings.short'), hint: t('table.settings.title'), onClick: () => setTableSettings(true) };
+  const toolDefs: Partial<Record<ToolId, ToolDef>> = {
+    history: { icon: TOOL_ICON.history, label: t('table.history'), onClick: () => setHistory(true) },
+    ...(view ? { money: { icon: moneyIcon, label: t('table.money.short'), hint: t(isTournament ? 'table.money.open' : 'table.money.openCash'), onClick: () => setShowMoney(true) } } : {}),
+    ...(canPause && view ? { pause: { icon: view.paused ? '▶' : '⏸', label: view.paused ? t('table.resume') : t('table.pause'), onClick: () => void togglePause(), pressed: !!view.paused } } : {}),
+    ...(modern && channel && zoneOf(order, 'chat') !== 'hidden' ? { chat: { icon: TOOL_ICON.chat, label: t('table.chatOpen'), onClick: () => goTo('chat'), badge: channel.unread } } : {}),
+    ...(modern ? { info: { icon: TOOL_ICON.info, label: t('table.m.info'), onClick: () => goTo('info') } } : {}),
+    fullscreen: { icon: focus ? '⤡' : TOOL_ICON.fullscreen, label: focus ? t('table.fullscreenExit') : t('table.fullscreen'), onClick: () => setFocus((v) => !v), pressed: focus },
+    ...(!isTournament && features.chat && shareTable
+      ? {
+          share: {
+            icon: TOOL_ICON.share,
+            label: t('chat.shareTable'),
+            onClick: () =>
+              void shareTable().then((r) => {
+                if (r.ok) setToolNote(r.text);
+                else setToolError(r.text);
+              }),
+          },
+        }
+      : {}),
+    ...(features.polls && can(me, 'anketa.vytvorit') ? { poll: { icon: TOOL_ICON.poll, label: t('polls.tableCreate'), onClick: () => setPollOpen(true) } } : {}),
+    ...(assistantOk ? { assistant: { icon: TOOL_ICON.assistant, label: t('assistant.title'), hint: t('assistant.open'), onClick: openAssistant } } : {}),
   };
-  const drawerTitle = drawer === 'chat' ? t('table.chat') : drawer === 'scale' ? t('table.scale.title') : drawer?.startsWith('w:') ? t(WIDGET_TITLE_KEY[drawer.slice(2) as MobileWidget]) : drawer === 'menu' ? t('table.m.menu') : t('table.panel');
+  /** Tlačítko lišty na počítači: s popiskem (hra) nebo jen ikona s popisem při najetí. */
+  const barButton = (key: string, d: ToolDef | undefined, withLabel: boolean): ReactNode =>
+    d ? (
+      <Button key={key} className={withLabel ? '' : 'px-2'} onClick={d.onClick} title={d.hint ?? d.label} aria-label={d.label} aria-pressed={d.pressed}>
+        {d.icon}
+        {withLabel ? ` ${d.label}` : ''}
+      </Button>
+    ) : null;
+  // Řádek nabídky (☰ na telefonu, „Další“ na počítači): ikona, popisek a případný počet.
+  const menuRow = 'flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-2 text-left';
+  const menuBtn = (key: string, icon: ReactNode, label: string, onClick: () => void, extra: { pressed?: boolean; badge?: number } = {}) => (
+    <button key={key} type="button" role="menuitem" className={menuRow} aria-pressed={extra.pressed} onClick={onClick}>
+      <span aria-hidden="true" className="w-6 shrink-0 text-center">
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">{label}</span>
+      {extra.badge ? <span className="rounded-full bg-accent px-1.5 text-xs text-on-act">{extra.badge}</span> : null}
+    </button>
+  );
+  /** Řádek nabídky pro nástroj; `after` se zavolá po akci (zavření nabídky). */
+  const menuTool = (id: ToolId, after?: () => void): ReactNode => {
+    const d = toolDefs[id];
+    return d
+      ? menuBtn(id, d.icon, d.label, () => {
+          after?.();
+          d.onClick();
+        }, { pressed: d.pressed, badge: d.badge })
+      : null;
+  };
+  /** Nabídky „Další“: na počítači to, co se u stolu používá zřídka; v úzkém okně bez mobilního rozložení celá sada nástrojů. */
+  const MORE_DESKTOP: ToolId[] = ['share', 'poll', 'assistant'];
+  const MORE_NARROW: ToolId[] = ['history', 'money', 'pause', 'fullscreen', 'share', 'poll', 'assistant'];
   // Ikony horní lišty na telefonu: každý nástroj má obrazovky, na kterých je vidět (Nastavení → Telefon → Ikony); všechny jsou vždy v nabídce ☰.
   const mbtn = 'tk-mbar-btn relative rounded-md border border-line bg-surface';
   const iconBtn = (key: string, icon: string, label: string, onClick: () => void, extra: { pressed?: boolean; badge?: number } = {}) => (
@@ -249,81 +285,28 @@ export function TablePage({ tableId }: { tableId: string }) {
       {extra.badge ? <span className="absolute -right-1 -top-1 rounded-full bg-accent px-1 text-xs text-on-act">{extra.badge}</span> : null}
     </button>
   );
-  // Jeden popis každého nástroje: z něj se dělá ikona do lišty i řádek s popiskem do nabídky ☰.
-  type ToolDef = { icon: string; label: string; onClick: () => void; pressed?: boolean; badge?: number };
-  const toolDefs: Partial<Record<ToolId, ToolDef>> = {
-    history: { icon: TOOL_ICON.history, label: t('table.history'), onClick: () => setHistory(true) },
-    ...(canPause && view ? { pause: { icon: view.paused ? '▶' : '⏸', label: view.paused ? t('table.resume') : t('table.pause'), onClick: () => void togglePause(), pressed: !!view.paused } } : {}),
-    ...(channel && zoneOf(order, 'chat') !== 'hidden' ? { chat: { icon: TOOL_ICON.chat, label: t('table.chatOpen'), onClick: () => goTo('chat'), badge: channel.unread } } : {}),
-    info: { icon: TOOL_ICON.info, label: t('table.m.info'), onClick: () => goTo('info') },
-    settings: { icon: TOOL_ICON.settings, label: t('table.settings.title'), onClick: () => setTableSettings(true) },
-    ...(moneyTool ? { money: { icon: moneyIcon, label: t('table.money.open'), onClick: () => setShowMoney(true) } } : {}),
-    ...(!isTournament ? { settlement: { icon: TOOL_ICON.settlement, label: t('table.settlement'), onClick: () => setShowSettlement(true) } } : {}),
-    ...(features.polls && can(me, 'anketa.vytvorit') ? { poll: { icon: TOOL_ICON.poll, label: t('polls.tableCreate'), onClick: () => setPollOpen(true) } } : {}),
-    layout: { icon: TOOL_ICON.layout, label: t('table.mobileOff'), onClick: () => void saveUserSetting('ui.mobileLayout', 'off', true).catch(() => undefined) },
-    scale: { icon: TOOL_ICON.scale, label: t('table.scale.title'), onClick: () => setDrawer('scale') },
-    fullscreen: { icon: focus ? '⤡' : TOOL_ICON.fullscreen, label: focus ? t('table.fullscreenExit') : t('table.fullscreen'), onClick: () => setFocus((v) => !v), pressed: focus },
-  };
-  // Nástroje s vlastním tlačítkem (sdílení, zvuk, asistent): v liště jen ikona, v nabídce s popiskem.
-  const toolCustom: Partial<Record<ToolId, (iconOnly: boolean) => ReactNode>> = {
-    ...(!isTournament && features.chat ? { share: (iconOnly: boolean) => <ShareToChat key="share" kind="stul" id={tableId} iconOnly={iconOnly} /> } : {}),
-    sound: () => <SoundMenu key="sound" />,
-    ...(features.assistant ? { assistant: (iconOnly: boolean) => <AssistantToolButton key="assistant" iconOnly={iconOnly} /> } : {}),
-  };
-  const toolNodes = Object.fromEntries(
-    TOOL_IDS.map((id) => {
-      const d = toolDefs[id];
-      return [id, d ? iconBtn(id, d.icon, d.label, d.onClick, { pressed: d.pressed, badge: d.badge }) : (toolCustom[id]?.(true) ?? null)];
-    }),
-  ) as Record<ToolId, ReactNode>;
   const widgetIcons = order.icon.filter((id) => id !== 'info' && id !== 'chat');
   const barItems: ReactNode[] = [
-    ...(meSitting ? [<Button key="sitin" onClick={() => void tableApi.sitIn(tableId).catch(() => undefined)} title={t('table.sitIn')} aria-label={t('table.sitIn')}>▶ {t('table.sitIn')}</Button>] : []),
-    ...(othersSitting.length > 0 ? [<span key="others" className="rounded-md border border-warning px-2 py-1 text-sm" title={t('table.sitOutOthers', { names: othersSitting.join(', ') })}>💤 {othersSitting.length}</span>] : []),
-    ...TOOL_IDS.filter((id) => toolNodes[id] && toolScreens(order, id).includes(page + 1)).map((id) => toolNodes[id]),
+    ...(sitInButton ? [sitInButton] : []),
+    ...(othersBadge ? [othersBadge] : []),
+    ...TOOL_IDS.filter((id) => toolDefs[id] && toolScreens(order, id).includes(page + 1)).map((id) => {
+      const d = toolDefs[id]!;
+      return iconBtn(id, d.icon, d.label, d.onClick, { pressed: d.pressed, badge: d.badge });
+    }),
     ...widgetIcons.filter((id) => toolScreens(order, `w:${id}`).includes(page + 1)).map((id) => iconBtn(`w:${id}`, WIDGET_ICON[id], t(WIDGET_TITLE_KEY[id]), () => setDrawer(`w:${id}`))),
   ];
-  // Nabídka ☰: úplná sada nástrojů a widgetů-ikon, s popisky a po skupinách (co je v liště na obrazovce, je tu také).
-  const menuRow = 'flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-2 text-left';
-  const menuBtn = (key: string, icon: ReactNode, label: string, onClick: () => void, extra: { pressed?: boolean; badge?: number } = {}) => (
-    <button key={key} type="button" className={menuRow} aria-pressed={extra.pressed} onClick={onClick}>
-      <span aria-hidden="true" className="w-6 shrink-0 text-center">
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1">{label}</span>
-      {extra.badge ? <span className="rounded-full bg-accent px-1.5 text-xs text-on-act">{extra.badge}</span> : null}
-    </button>
-  );
-  /** Řádek nabídky pro nástroj: akce nabídku zavře (kromě těch, které otevírají jinou zásuvku). */
-  const menuTool = (id: ToolId): ReactNode => {
-    const d = toolDefs[id];
-    if (d)
-      return menuBtn(id, d.icon, d.label, () => {
-        if (id !== 'scale') setDrawer(null);
-        d.onClick();
-      }, { pressed: d.pressed, badge: d.badge });
-    const custom = toolCustom[id];
-    if (!custom) return null;
-    // Vlastní tlačítka si popisek nesou sama (sdílení, asistent); zvuk ho dostane vedle sebe.
-    return id === 'sound' ? (
-      <div key={id} className="flex items-center px-1 gap-2">
-        {custom(true)}
-        <span>{t(TOOL_TITLE_KEY[id])}</span>
-      </div>
-    ) : (
-      <div key={id}>{custom(false)}</div>
-    );
-  };
+  // Nabídka ☰: úplná sada nástrojů a widgetů-ikon s popisky a po skupinách (co je v liště na obrazovce, je tu také). Nastavení tu není, to je pod ⚙️.
+  const closeMenu = () => setDrawer(null);
   const menuGroups: { id: 'game' | 'view' | 'more'; items: ReactNode[] }[] = [
-    { id: 'game', items: (['history', 'pause', 'money', 'settlement', 'poll', 'share'] as ToolId[]).map(menuTool).filter(Boolean) },
+    { id: 'game', items: (['history', 'money', 'pause'] as ToolId[]).map((id) => menuTool(id, closeMenu)).filter(Boolean) },
     {
       id: 'view',
       items: [
-        ...(['info', 'chat', 'scale', 'fullscreen', 'layout'] as ToolId[]).map(menuTool).filter(Boolean),
+        ...(['info', 'chat', 'fullscreen'] as ToolId[]).map((id) => menuTool(id, closeMenu)).filter(Boolean),
         ...widgetIcons.map((id) => menuBtn(`m-w:${id}`, WIDGET_ICON[id], t(WIDGET_TITLE_KEY[id]), () => setDrawer(`w:${id}`))),
       ],
     },
-    { id: 'more', items: (['settings', 'sound', 'assistant'] as ToolId[]).map(menuTool).filter(Boolean) },
+    { id: 'more', items: (['share', 'poll', 'assistant'] as ToolId[]).map((id) => menuTool(id, closeMenu)).filter(Boolean) },
   ];
   return (
     <TableWidgetsProvider view={view} tableId={tableId} inBb={inBb} chat={chatWidget}>
@@ -367,39 +350,46 @@ export function TablePage({ tableId }: { tableId: string }) {
             backTo={isTournament ? `/turnaj/${tournamentId}` : '/stoly'}
             title={tableInfo ? `${tableInfo.smallBlind}/${tableInfo.bigBlind}` : ''}
             items={barItems}
+            onSettings={() => setTableSettings(true)}
             onMenu={() => setDrawer('menu')}
           />
         ) : (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label={t('table.m.bar')}>
           <Link to={isTournament ? `/turnaj/${tournamentId}` : '/stoly'} className="underline">
             {isTournament ? t('tournament.backToTournament') : t('table.backToLobby')}
           </Link>
-          <span className="tk-tp-mobile relative ml-auto flex gap-2">
+          {/* Úzké okno bez mobilního rozložení: panel, chat, zvuk, nastavení a zbytek pod „Další“. */}
+          <span className="tk-tp-mobile ml-auto flex flex-wrap items-center gap-2">
+            {sitInButton}
             {!hiddenSides.left && <Button onClick={() => setDrawer('panel')}>{t('table.panelOpen')}</Button>}
             <Button onClick={() => setDrawer('chat')}>
               {t('table.chatOpen')}
               {channel && channel.unread > 0 && <span className="ml-1 rounded-full bg-accent px-1.5 text-xs text-on-act">{channel.unread}</span>}
             </Button>
             <SoundMenu />
-            <Button aria-haspopup="menu" aria-expanded={more} aria-label={t('table.more')} onClick={() => setMore((v) => !v)}>
-              ⋯
-            </Button>
-            {more && (
-              <div ref={moreRef} role="menu" className="absolute right-0 top-full z-20 mt-1 flex w-max flex-col gap-1 rounded-md border border-line bg-surface p-2 shadow-lg" onClick={() => setMore(false)}>
-                {renderTools(false)}
-                {features.assistant && <AssistantToolButton iconOnly={false} />}
-              </div>
-            )}
-          </span>
-          <span className="tk-tp-desktop flex flex-wrap items-center gap-2">
-            {renderTools(true)}
-            <SoundMenu />
             <ScaleLockButton />
-            {features.assistant && <AssistantToolButton iconOnly />}
+            {barButton('settings', settingsTool, false)}
+            <MoreMenu>{(close) => MORE_NARROW.map((id) => menuTool(id, close))}</MoreMenu>
+          </span>
+          {/* Široké okno: vlevo hra s popisky, vpravo zvuk, celá obrazovka, nastavení a „Další“. */}
+          <span className="tk-tp-desktop flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            {barButton('history', toolDefs.history, true)}
+            {barButton('money', toolDefs.money, true)}
+            {barButton('pause', toolDefs.pause, true)}
+            {sitInButton}
+            {othersBadge}
+            <span className="ml-auto flex flex-wrap items-center gap-2">
+              <SoundMenu />
+              <ScaleLockButton />
+              {barButton('fullscreen', toolDefs.fullscreen, false)}
+              {barButton('settings', settingsTool, true)}
+              {MORE_DESKTOP.some((id) => toolDefs[id]) && <MoreMenu>{(close) => MORE_DESKTOP.map((id) => menuTool(id, close))}</MoreMenu>}
+            </span>
           </span>
         </div>
         )}
         <ErrorToast message={toolError} onClose={() => setToolError('')} />
+        <ErrorToast tone="info" seconds={4} message={toolNote} onClose={() => setToolNote('')} />
         {features.polls && <TablePolls tableId={tableId} alsoIds={tournamentId !== tableId ? [tournamentId] : []} />}
         {pollOpen && (
           <PollEditor
@@ -462,13 +452,11 @@ export function TablePage({ tableId }: { tableId: string }) {
           <div className="tk-drawer-body flex flex-col gap-2">
             {drawer === 'chat' ? (
               channel && <ChatPanel channel={channel} compact fill />
-            ) : drawer === 'scale' ? (
-              <MobileScalePanel seatCount={tableInfo?.seatCount ?? seatCountForScale} />
             ) : drawer.startsWith('w:') ? (
               <MobileWidgetDrawer id={drawer.slice(2) as MobileWidget} channel={channel} />
             ) : drawer === 'menu' ? (
               <>
-                {meSitting && barItems[0]}
+                {sitInButton}
                 {menuGroups
                   .filter((g) => g.items.length > 0)
                   .map((g) => (
@@ -484,15 +472,13 @@ export function TablePage({ tableId }: { tableId: string }) {
           </div>
         </div>
       )}
-      {showSettlement && <SettlementDialog tableId={tableId} onClose={() => setShowSettlement(false)} />}
-      {showMoney && view && <MyMoneyDialog view={view} tableId={tableId} tournamentId={isTournament ? tournamentId : null} onClose={() => setShowMoney(false)} />}
+      {showMoney && view && <MyMoneyDialog view={view} tableId={tableId} tournamentId={isTournament ? tournamentId : null} seated={seated} onClose={() => setShowMoney(false)} />}
       {tableSettings && (
         <TableSettingsModal
           info={tableInfo ?? null}
           tournamentId={isTournament ? tournamentId : null}
           seatCount={tableInfo?.seatCount ?? seatCountForScale}
           phone={modern}
-          extra={!modern ? <PanelSettingsButton /> : null}
           onLayout={() => {
             setTableSettings(false);
             setLayoutEditor(true);
@@ -506,50 +492,30 @@ export function TablePage({ tableId }: { tableId: string }) {
   );
 }
 
-interface Settlement {
-  balances: Record<string, number>;
-  transfers: { from: string; to: string; amount: number }[];
-  names: Record<string, string>;
-  note: string;
-}
-
-function SettlementDialog({ tableId, onClose }: { tableId: string; onClose: () => void }) {
-  const [data, setData] = useState<Settlement | null>(null);
-  const [error, setError] = useState('');
+/** Nabídka „Další“ (⋯) v liště stolu: rozbalí se pod tlačítkem, zavře ji volba, klepnutí mimo nebo Esc. */
+function MoreMenu({ children }: { children: (close: () => void) => ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  const menu = useKeepInView<HTMLDivElement>(open);
   useEffect(() => {
-    get<Settlement>(`/api/tables/${tableId}/settlement`).then(setData).catch((e) => setError(errorText(e)));
-  }, [tableId]);
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [open]);
+  useEscape(open, () => setOpen(false));
   return (
-    <Modal title={t('table.settlement')} onClose={onClose}>
-      <div className="flex flex-col gap-3">
-        {error && <Notice kind="error">{error}</Notice>}
-        {data && (
-          <>
-            <DataTable head={[t('settlement.player'), t('settlement.result')]}>
-              {Object.entries(data.balances).map(([id, v]) => (
-                <tr key={id}>
-                  <Td>{data.names[id] ?? id}</Td>
-                  <Td className={`font-mono ${v >= 0 ? 'text-success' : 'text-danger'}`}>{v > 0 ? `+${v}` : v}</Td>
-                </tr>
-              ))}
-            </DataTable>
-            <h3 className="font-medium">{t('settlement.transfers')}</h3>
-            {data.transfers.length === 0 ? (
-              <p className="text-muted">{t('settlement.none')}</p>
-            ) : (
-              <ul className="flex flex-col gap-1">
-                {data.transfers.map((x, i) => (
-                  <li key={i}>
-                    {t('settlement.transfer', { from: data.names[x.from] ?? x.from, to: data.names[x.to] ?? x.to, amount: x.amount })}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className="text-sm text-muted">{data.note}</p>
-          </>
-        )}
-        <Button onClick={onClose}>{t('table.close')}</Button>
-      </div>
-    </Modal>
+    <span ref={box} className="relative">
+      <Button className="px-2" aria-haspopup="menu" aria-expanded={open} aria-label={t('table.more')} title={t('table.more')} onClick={() => setOpen((v) => !v)}>
+        ⋯
+      </Button>
+      {open && (
+        <div ref={menu} role="menu" aria-label={t('table.more')} className="absolute right-0 top-full z-30 mt-1 flex w-max max-w-[calc(100vw-1rem)] flex-col gap-1 rounded-md border border-line bg-surface p-2 shadow-lg">
+          {children(() => setOpen(false))}
+        </div>
+      )}
+    </span>
   );
 }

@@ -217,10 +217,13 @@ function Shell({ me }: { me: Me }) {
             </Link>
           )}
           <NotificationBell />
-          <span className={compact ? 'hidden md:inline-flex' : 'inline-flex'}>
-            <SoundMenu />
-          </span>
-          <ScaleLockButton />
+          {/* U stolu má zvuk i měřítko okna lišta stolu (záhlaví se tam navíc na celé obrazovce schovává), proto se tu neopakují. */}
+          {!stul && (
+            <span className={compact ? 'hidden md:inline-flex' : 'inline-flex'}>
+              <SoundMenu />
+            </span>
+          )}
+          {!stul && <ScaleLockButton />}
           <SoundHost />
           <AnnouncerHost />
         </nav>

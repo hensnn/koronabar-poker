@@ -145,17 +145,17 @@ export function Panel({ side, hide = [] }: { side: Side; /** Widgety, které se 
   const visible = layout[side].filter(shown);
   const gear = (
     <button className="rounded-md px-1 text-sm" aria-label={t('table.panelSettings')} title={t('table.panelSettings')} onClick={() => setOpen(true)}>
-      ⚙
+      🧩
     </button>
   );
 
   const settingsModal = open ? (
-    <Modal title={`🖥️ ${t('table.panelSettings')}`} wide onClose={() => setOpen(false)}>
+    <Modal title={`🧩 ${t('table.panelSettings')}`} wide onClose={() => setOpen(false)}>
       <LayoutSettings onClose={() => setOpen(false)} />
     </Modal>
   ) : null;
 
-  // Vypnutý panel se nevykreslí (zapnout ho jde v nastavení panelů, tlačítko je v nástrojích stolu).
+  // Vypnutý panel se nevykreslí (zapnout ho jde v nastavení panelů, tlačítko je v nastavení u stolu).
   if (layout.hiddenSides.includes(side)) return null;
 
   return (
@@ -174,16 +174,16 @@ export function Panel({ side, hide = [] }: { side: Side; /** Widgety, které se 
   );
 }
 
-/** Tlačítko v nástrojích stolu: otevře nastavení panelů (jediné místo, odkud jde vypnutý panel zase zapnout). */
+/** Tlačítko v nastavení u stolu (oddíl „Velikost a rozložení“): otevře nastavení panelů (jediné místo, odkud jde vypnutý panel zase zapnout). */
 export function PanelSettingsButton({ iconOnly = false }: { iconOnly?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button className={iconOnly ? 'px-2' : ''} onClick={() => setOpen(true)} title={t('table.panelSettings')} aria-label={t('table.panelSettings')}>
-        ⚙{iconOnly ? '' : ` ${t('table.panelsButton')}`}
+        🧩{iconOnly ? '' : ` ${t('table.panelsButton')}`}
       </Button>
       {open && (
-        <Modal title={`🖥️ ${t('table.panelSettings')}`} wide onClose={() => setOpen(false)}>
+        <Modal title={`🧩 ${t('table.panelSettings')}`} wide onClose={() => setOpen(false)}>
           <LayoutSettings onClose={() => setOpen(false)} />
         </Modal>
       )}

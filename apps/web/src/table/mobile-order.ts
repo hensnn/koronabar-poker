@@ -23,15 +23,18 @@ const LEGACY_FLAG: Partial<Record<MobileWidget, { key: string; def: boolean }>> 
   events: { key: 'ui.mobileEvents', def: true },
 };
 
-/** Nástroje stolu v horní liště na telefonu (kromě nich jsou v liště i widgety umístěné jako ikona, klíč `w:<widget>`). */
-export const TOOL_IDS = ['history', 'pause', 'chat', 'info', 'settings', 'share', 'money', 'settlement', 'poll', 'layout', 'fullscreen', 'scale', 'sound', 'assistant'] as const;
+/**
+ * Nástroje stolu v horní liště na telefonu (kromě nich jsou v liště i widgety umístěné jako ikona, klíč `w:<widget>`).
+ * Ozubené kolo ⚙️ a nabídka ☰ jsou v liště napevno a mezi volitelné ikony nepatří; nastavení (zvuk, velikost, rozložení) je celé pod ⚙️.
+ */
+export const TOOL_IDS = ['history', 'pause', 'chat', 'info', 'money', 'fullscreen', 'share', 'poll', 'assistant'] as const;
 export type ToolId = (typeof TOOL_IDS)[number];
-/** Ikona „Moje peníze“ je u stolu symbol měny stolu; tohle je jen náhrada tam, kde stůl ještě není načtený (editor ikon). */
-export const TOOL_ICON: Record<ToolId, string> = { history: '📜', pause: '⏸', chat: '💬', info: 'ℹ️', settings: '⚙️', share: '🔗', money: '💰', settlement: '🧾', poll: '🗳️', layout: '🖥️', fullscreen: '⛶', scale: '📐', sound: '🔊', assistant: '🤖' };
-export const TOOL_TITLE_KEY: Record<ToolId, string> = { history: 'table.history', pause: 'table.pause', chat: 'table.chatOpen', info: 'table.m.info', settings: 'table.settings.title', share: 'chat.share', money: 'table.money.title', settlement: 'table.settlement', poll: 'polls.tableCreate', layout: 'table.mobileOff', fullscreen: 'table.fullscreen', scale: 'table.scale.title', sound: 'sound.menu', assistant: 'assistant.title' };
+/** Ikona „Peníze“ je u stolu symbol měny stolu; tohle je jen náhrada tam, kde stůl ještě není načtený (editor ikon). */
+export const TOOL_ICON: Record<ToolId, string> = { history: '📜', pause: '⏸', chat: '💬', info: 'ℹ️', money: '💰', fullscreen: '⛶', share: '🔗', poll: '🗳️', assistant: '🤖' };
+export const TOOL_TITLE_KEY: Record<ToolId, string> = { history: 'table.history', pause: 'table.pause', chat: 'table.chatOpen', info: 'table.m.info', money: 'table.money.short', fullscreen: 'table.fullscreen', share: 'chat.shareTable', poll: 'polls.tableCreate', assistant: 'assistant.title' };
 
-/** Na kterých obrazovkách (1 až 3) je ikona v horní liště; nic = jen v nabídce ☰. */
-const DEFAULT_TOOLS: Record<ToolId, number[]> = { history: [1, 2, 3], pause: [1, 2, 3], chat: [1, 2, 3], info: [1, 2, 3], settings: [1, 2, 3], share: [], money: [], settlement: [], poll: [], layout: [], fullscreen: [], scale: [], sound: [], assistant: [] };
+/** Na kterých obrazovkách (1 až 3) je ikona v horní liště; nic = jen v nabídce ☰. Informace o hře mají výchozí místo podle rozmístění (viz toolScreens). */
+const DEFAULT_TOOLS: Record<ToolId, number[]> = { history: [1, 2, 3], pause: [1, 2, 3], chat: [1, 2, 3], info: [], money: [], fullscreen: [], share: [], poll: [], assistant: [] };
 
 export interface MobileOrder {
   /** Kolik obrazovek se používá (1 až 3). */
@@ -119,7 +122,9 @@ export const serializeOrder = (o: MobileOrder): string => JSON.stringify({ v: 4,
 /** Obrazovky, na kterých je ikona v horní liště (podle volby hráče nebo výchozí); čísla nad počtem používaných obrazovek se přesunou na poslední. */
 export function toolScreens(order: MobileOrder, key: string): number[] {
   const stored = order.tools[key];
-  const base = stored ?? (key.startsWith('w:') ? [1, 2, 3] : (DEFAULT_TOOLS[key as ToolId] ?? []));
+  // Informace o hře: ikona je v liště jen tehdy, když nejsou na vlastní obrazovce, na kterou se dá přejet prstem.
+  const fallback = key.startsWith('w:') || (key === 'info' && order.icon.includes('info')) ? [1, 2, 3] : (DEFAULT_TOOLS[key as ToolId] ?? []);
+  const base = stored ?? fallback;
   return [...new Set(base.map((n) => Math.min(n, order.screens)))].sort();
 }
 
@@ -170,7 +175,7 @@ export function moveToZone(order: MobileOrder, id: MobileWidget, zone: Zone): Mo
 export const zoneOf = (order: MobileOrder, id: MobileWidget): Zone => ZONES.find((z) => order[z].includes(id)) ?? 'hidden';
 
 /** Ikona widgetu v horní liště (když je mezi ikonami). */
-export const WIDGET_ICON: Record<MobileWidget, string> = { timer: '⏱', best: '🃏', sounds: '🔊', events: '📜', players: '👥', table: '🪑', bounties: '🎯', info: 'ℹ️', chat: '💬' };
+export const WIDGET_ICON: Record<MobileWidget, string> = { timer: '⏱', best: '🃏', sounds: '🎺', events: '📜', players: '👥', table: '🪑', bounties: '🎯', info: 'ℹ️', chat: '💬' };
 
 /** Pořadí obrazovek zleva doprava: `s1` je obrazovka se stolem (na pozici podle `main`), `s2` a `s3` jsou ostatní v pořadí kolem ní. */
 export function screenLayout(o: MobileOrder): ('s1' | 's2' | 's3')[] {

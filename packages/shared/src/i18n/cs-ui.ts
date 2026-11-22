@@ -189,6 +189,8 @@ export const csUi: Record<string, string> = {
   'table.settlement': 'Vyúčtování',
   'table.money.title': 'Moje peníze',
   'table.money.open': 'Moje peníze: kolik jsem vložil a kolik můžu vyhrát',
+  'table.money.short': 'Peníze',
+  'table.money.openCash': 'Peníze: kolik jsem vložil, jak jsem na tom a vyúčtování stolu',
   'table.money.invested': 'Investoval jsi',
   'table.money.investedCash': 'Buy-in a dokoupení od tvého posledního usednutí u tohoto stolu.',
   'table.money.investedTour': 'Vstup, rebuy a add-on včetně poplatků.',

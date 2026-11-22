@@ -197,7 +197,7 @@ export function Fold({ title, children, foldId, defaultOpen = false, summary, cl
  * Chybová hláška nad vším (i nad dialogy): plovoucí lišta dole uprostřed, vykreslená do body, aby ji neschovalo
  * okno přes celou obrazovku. Zavře se křížkem nebo po chvíli.
  */
-export function ErrorToast({ message, onClose, seconds = 10 }: { message: string; onClose: () => void; seconds?: number }) {
+export function ErrorToast({ message, onClose, seconds = 10, tone = 'danger' }: { message: string; onClose: () => void; seconds?: number; /** `info`: krátké potvrzení místo chyby (stejné místo, klidné barvy). */ tone?: 'danger' | 'info' }) {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
@@ -207,7 +207,7 @@ export function ErrorToast({ message, onClose, seconds = 10 }: { message: string
   }, [message, seconds]);
   if (!message) return null;
   return createPortal(
-    <div role="alert" className="fixed inset-x-2 bottom-4 z-[70] mx-auto flex max-w-lg items-start gap-2 rounded-md border-2 border-danger bg-surface px-3 py-2 text-danger shadow-lg">
+    <div role={tone === 'danger' ? 'alert' : 'status'} className={`fixed inset-x-2 bottom-4 z-[70] mx-auto flex max-w-lg items-start gap-2 rounded-md border-2 bg-surface px-3 py-2 shadow-lg ${tone === 'danger' ? 'border-danger text-danger' : 'border-line text-text'}`}>
       <span className="flex-1">{message}</span>
       <button type="button" className="rounded-md px-1" aria-label={t('table.close')} onClick={onClose}>
         ✕

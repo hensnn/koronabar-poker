@@ -3,7 +3,7 @@ import { useScaleFactor } from './scale-lock';
 import { saveUserSetting, useSettings } from './settings';
 import { Button } from './ui';
 
-/** Tlačítko měřítka okna (záhlaví a lišta u stolu). Ukáže se jen tehdy, když je funkce v osobním nastavení zapnutá (Tlačítko / Zapnuto). */
+/** Tlačítko měřítka okna (v záhlaví, u stolu jen v jeho liště). Ukáže se jen tehdy, když je funkce v osobním nastavení zapnutá (Tlačítko / Zapnuto). */
 export function ScaleLockButton() {
   const mode = String(useSettings().values['ui.scaleLock'] ?? 'off');
   const s = useScaleFactor();
@@ -25,7 +25,7 @@ export function ScaleLockButton() {
   );
 }
 
-/** Tlačítka se zámkem v nabídce velikosti stolu: zamknout podle výšky okna, zamknout celé vzorové rozložení, odemknout. */
+/** Tlačítka se zámkem v oddílu „Velikost a rozložení“ nastavení u stolu: zamknout podle výšky okna, zamknout celé vzorové rozložení, odemknout. */
 export function ScaleLockButtons() {
   const values = useSettings().values;
   const on = values['ui.scaleLock'] === 'on';
@@ -42,7 +42,7 @@ export function ScaleLockButtons() {
         {t('scaleLock.title')}
         {on ? ` (${Math.round(s * 100)} %)` : ''}
       </span>
-      <p className="max-w-64 text-xs text-muted">{t('scaleLock.help')}</p>
+      <p className="text-xs text-muted">{t('scaleLock.help')}</p>
       <div className="flex flex-wrap gap-1">
         <Button className={on && !fit ? pressed : ''} aria-pressed={on && !fit} onClick={() => lock('height')}>
           🔒 {t('scaleLock.byHeight')}

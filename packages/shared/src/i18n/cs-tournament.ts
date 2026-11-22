@@ -649,6 +649,7 @@ export const csTournament: Record<string, string> = {
   'chat.sys.tournamentStarted': 'Turnaj {name} začal. {card}',
   'chat.sys.tournamentWinner': 'Turnaj {name} skončil. Vítěz: {winner}. Výsledky: {results}.',
   'chat.share': 'Sdílet v chatu',
+  'chat.shareTable': 'Sdílet stůl v chatu',
   'chat.shared': 'Odkaz je v hlavním kanálu.',
   'chat.card.tournament': 'Turnaj',
   'chat.card.table': 'Stůl',

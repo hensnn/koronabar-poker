@@ -156,11 +156,11 @@ export function SoundPalette({ target, small = false }: { target: { kind: 'table
     <div className="relative" ref={box}>
       {small ? (
         <button className="rounded-sm border border-line bg-surface px-2 text-sm leading-6" aria-expanded={open} aria-label={t('sounds.palette')} title={t('sounds.palette')} onClick={toggle}>
-          🔊
+          🎺
         </button>
       ) : (
         <Button aria-expanded={open} aria-label={t('sounds.palette')} onClick={toggle}>
-          🔊
+          🎺
         </Button>
       )}
       {/* Dokud se nezměří, je nabídka neviditelná; potom se usadí do okna (viz useLayoutEffect výše). Šířka: dva sloupce tlačítek. */}

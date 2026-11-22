@@ -150,20 +150,19 @@ export function AssistantMenuItem({ onPick }: { onPick?: () => void }) {
   );
 }
 
-/** Tlačítko asistenta v liště nástrojů stolu (úplně vpravo za zvukem): okno asistenta pak nepřekrývá boční widgety. */
-export function AssistantToolButton({ iconOnly }: { iconOnly: boolean }) {
+/** Otevře okno asistenta (u stolu je v nabídce „Další“, aby okno nepřekrývalo boční widgety). */
+export const openAssistant = (): void => void window.dispatchEvent(new Event(OPEN_EVENT));
+
+/** Je asistent pro přihlášeného hráče k dispozici? Ptá se serveru jen při zapnuté funkci. */
+export function useAssistantAvailable(enabled: boolean): boolean {
   const [available, setAvailable] = useState(false);
   useEffect(() => {
+    if (!enabled) return setAvailable(false);
     get<Status>('/api/assistant/status')
       .then((s) => setAvailable(s.available))
       .catch(() => setAvailable(false));
-  }, []);
-  if (!available) return null;
-  return (
-    <Button className={iconOnly ? 'px-2' : ''} title={t('assistant.open')} aria-label={t('assistant.open')} onClick={() => window.dispatchEvent(new Event(OPEN_EVENT))}>
-      🤖{iconOnly ? '' : ` ${t('assistant.title')}`}
-    </Button>
-  );
+  }, [enabled]);
+  return available;
 }
 
 /** Okno asistenta ve stylu chatu s návrhy změn, které si uživatel potvrdí. `floating`: plovoucí tlačítko vpravo dole (u stolu je schované, asistent je v liště nástrojů). */
