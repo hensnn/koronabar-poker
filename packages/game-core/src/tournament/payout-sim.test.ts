@@ -254,7 +254,7 @@ function oraclePercents(s: SettingValues, players: number): number[] {
     return scaled;
   }
   // Standard: 1 paid place up to 3 players, 2 up to 6, 3 up to 10, then 15 % of the field (rounded up).
-  const places = preset === 'wta' ? 1 : preset === 'top2' ? Math.min(2, players) : preset === 'top3' ? Math.min(3, players) : players <= 3 ? 1 : players <= 6 ? 2 : players <= 10 ? 3 : Math.ceil(players * 0.15);
+  const places = preset === 'wta' ? 1 : preset === 'top2' ? Math.min(2, players) : preset === 'top3' ? Math.min(3, players) : players <= 3 ? 1 : players <= 6 ? 2 : players <= 10 ? 3 : Math.max(3, Math.ceil(players * 0.15));
   return STANDARD[places - 1]!.map((x) => x * 100);
 }
 

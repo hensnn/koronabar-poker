@@ -63,6 +63,14 @@ describe('výplaty', () => {
     expect(paidPlaces('standard', 5)).toBe(2);
     expect(paidPlaces('standard', 9)).toBe(3);
     expect(paidPlaces('standard', 40)).toBe(6);
+    // more players never means fewer paid places (11 to 13 used to pay only 2)
+    for (const n of [11, 12, 13, 14, 20]) expect(paidPlaces('standard', n)).toBe(3);
+    expect(paidPlaces('standard', 21)).toBe(4);
+    for (let n = 2; n <= 200; n++) expect(paidPlaces('standard', n)).toBeGreaterThanOrEqual(paidPlaces('standard', n - 1));
+    // the earlier rule stays available for re-checking tournaments finished under it
+    expect(legacyPercentsFor('standard', '', 12)).toEqual([6500, 3500]);
+    expect(legacyPercentsFor('standard', '', 9)).toEqual(percentsFor('standard', '', 9));
+    expect(percentsFor('standard', '', 12)).toEqual([5000, 3000, 2000]);
     expect(paidPlaces('wta', 9)).toBe(1);
     expect(paidPlaces('top3', 2)).toBe(2);
   });

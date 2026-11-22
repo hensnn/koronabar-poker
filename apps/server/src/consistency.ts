@@ -137,7 +137,8 @@ export class ConsistencyService {
           tiedGroups: t.st.tiedGroups ?? [],
           rebought: new Set(t.st.players.filter((p) => p.rebuys > 0).map((p) => p.userId)),
         });
-      // Starší turnaj mohl být vyplacen podle dřívějšího pravidla pro vlastní tabulku s méně hráči než placenými místy:
+      // Starší turnaj mohl být vyplacen podle dřívějšího pravidla (vlastní tabulka s méně hráči než placenými místy,
+      // nebo předvolba „standard“ při 11 až 13 hráčích):
       // když sedí podle něj, není to chyba (platilo tehdy) a nehlásí se.
       let amounts = tableBy(percentsFor);
       let audit = auditWith(amounts);

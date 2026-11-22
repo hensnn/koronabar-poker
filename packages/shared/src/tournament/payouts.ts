@@ -51,8 +51,19 @@ export function paidPlaces(preset: Exclude<PayoutPreset, 'custom'>, players: num
     case 'top3':
       return Math.min(3, p);
     default:
-      return Math.min(p, p <= 3 ? 1 : p <= 6 ? 2 : p <= 10 ? 3 : Math.ceil(p * 0.15));
+      // Above 10 players 15 % of the field is paid, but never fewer places than a 10-player field gets.
+      return Math.min(p, p <= 3 ? 1 : p <= 6 ? 2 : p <= 10 ? 3 : Math.max(3, Math.ceil(p * 0.15)));
   }
+}
+
+/**
+ * Pravidlo platné do 22. 11. 2026: předvolba „standard“ platila při 11 až 13 hráčích jen 2 místa (15 % z pole),
+ * tedy méně než při 7 až 10 hráčích. Slouží jen ke zpětné kontrole turnajů odehraných podle něj.
+ */
+function legacyPaidPlaces(preset: Exclude<PayoutPreset, 'custom'>, players: number): number {
+  const p = Math.max(1, players);
+  if (preset === 'standard' && p > 10) return Math.min(p, Math.ceil(p * 0.15));
+  return paidPlaces(preset, players);
 }
 
 /** Rozbor vlastních procent „50, 30, 20“ (oddělovač je čárka, mezera nebo středník; desetinná místa jen s tečkou, nejvýš 2). */
@@ -89,9 +100,10 @@ export function percentsFor(preset: PayoutPreset, custom: string, players: numbe
 /**
  * Pravidlo platné do 13. 11. 2026: přebývající procenta vlastní tabulky připadla poslednímu placenému místu
  * (druhý tak mohl dostat víc než vítěz). Slouží jen ke zpětné kontrole turnajů odehraných podle něj.
+ * Zahrnuje i dřívější počet placených míst předvolby „standard“ (viz legacyPaidPlaces).
  */
 export function legacyPercentsFor(preset: PayoutPreset, custom: string, players: number): number[] {
-  if (preset !== 'custom') return defaultPercents(paidPlaces(preset, players));
+  if (preset !== 'custom') return defaultPercents(legacyPaidPlaces(preset, players));
   const pct = parsePercents(custom);
   if (pct.length <= players) return pct;
   const kept = pct.slice(0, players);
