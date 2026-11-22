@@ -53,6 +53,8 @@ interface Props {
   searchText?: string;
   /** Jen řádky daných nastavení v tomto pořadí, bez karet a podskupin (karta „Rychlé“). */
   plainOrder?: readonly string[];
+  /** S `plainOrder`: plné řádky (nápověda, vrácení, zvýraznění, prokliky uvnitř výpisu) místo úsporných; pro úroveň „Základní“ v tématu. */
+  plainFull?: boolean;
 }
 
 const field =
@@ -298,7 +300,7 @@ export function SettingsForm(p: Props) {
     const label = t(labelKey(target));
     // Plochý výpis řízený zvenku (karta Rychlé, hledání na úvodní obrazovce, okno u stolu) nemá karty, na které by šlo
     // přejít: proklik tam vede na stránku nastavení, která cíl otevře ve správném tématu.
-    const flatOutside = p.searchText !== undefined || !!p.plainOrder;
+    const flatOutside = p.searchText !== undefined || (!!p.plainOrder && !p.plainFull);
     if (present.has(target) && !flatOutside) return { key: target, label };
     // Schované vypnutou závislostí: proklik vede na nastavení, které ho zapíná.
     const parent = def.dependsOn?.key;
@@ -350,7 +352,7 @@ export function SettingsForm(p: Props) {
 
   if (p.plainOrder) {
     const defs = p.plainOrder.map((k) => registry.get(k)).filter((d): d is SettingDef => !!d && present.has(d.key));
-    return <div ref={rootRef} className="flex flex-col gap-2">{defs.map((d) => <Row key={d.key} def={d} {...p} rowClass={`border-l-4 ${tone(d.category).row}`} links={linksOf(d.key)} linkTo={linkTo} onGo={goTo} compact />)}</div>;
+    return <div ref={rootRef} className="flex flex-col gap-2">{p.plainFull ? defs.map(row) : defs.map((d) => <Row key={d.key} def={d} {...p} rowClass={`border-l-4 ${tone(d.category).row}`} links={linksOf(d.key)} linkTo={linkTo} onGo={goTo} compact />)}</div>;
   }
   if (p.searchText !== undefined) {
     return (

@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, navigate, queryParam, useLocation } from '../router';
 import { SoundLibrary } from './sounds';
 import { checkContrast, resolveTokens } from '@kb/tokens';
 import { useThemes } from '../theme/ThemeProvider';
-import { homeTopics, PERSONAL_QUICK, PERSONAL_TOPICS, resolveSettings, t, topicKeys, topicOf, usefulOnKind, type PersonalTopic, type SettingDef, type SettingValue } from '@kb/shared';
+import { basicKeys, homeTopics, PERSONAL_QUICK, PERSONAL_TOPICS, resolveSettings, summaryPart, t, tCount, TOPIC_SUMMARY, topicKeys, topicOf, usefulOnKind, type PersonalTopic, type SettingDef, type SettingValue } from '@kb/shared';
 import { errorText, post } from '../api';
 import { logout, useSession } from '../session';
-import { deviceId, deviceKindOverride, loadKindLayers, resetForBoth, resetKindSetting, saveForBoth, saveKindSetting, setDeviceKindOverride, registry, useSettings } from '../settings';
+import { deviceId, deviceKindOverride, loadKindLayers, resetForBoth, resetKindSetting, saveForBoth, saveKindSetting, saveUserSetting, setDeviceKindOverride, registry, useSettings } from '../settings';
 import { SettingsForm } from '../settings/SettingsForm';
 import { Button, Card, Notice, Spinner, Tabs, TextInput } from '../ui';
 import { Guide } from './guide';
@@ -110,10 +110,60 @@ export function ProfilePage() {
 /** Ikony témat osobního nastavení (názvy a popisy jsou v překladech). */
 const TOPIC_ICON: Record<PersonalTopic, string> = { table: '🎮', sound: '🔊', notify: '🔔', look: '🎨', phone: '📱', desktop: '🖥️', advanced: '🧰' };
 
+/** Samostatné obrazovky uvnitř témat (`?cast=`): dlouhé nebo zřídka potřebné části, ať téma samo zůstane krátké. */
+const PARTS = {
+  knihovna: { topic: 'sound', icon: '🎵', title: 'settings.topic.soundLibrary' },
+  motivy: { topic: 'look', icon: '🖌️', title: 'app.theme.choose' },
+  poradi: { topic: 'phone', icon: '🧩', title: 'mobile.order.title' },
+  sady: { topic: 'advanced', icon: '🗂️', title: 'share.title' },
+  diagnostika: { topic: 'advanced', icon: '🩺', title: 'diag.title' },
+} as const satisfies Record<string, { topic: PersonalTopic; icon: string; title: string }>;
+type PartId = keyof typeof PARTS;
+
+interface NavRow {
+  id: string;
+  icon: string;
+  title: string;
+  /** Šedý popis pod názvem (co uvnitř je). */
+  sub?: ReactNode;
+  /** Současný stav (souhrn hodnot). */
+  state?: ReactNode;
+  badge?: string;
+  onClick: () => void;
+}
+
+/** Seznam řádků, které vedou na další obrazovku nastavení (témata na úvodu, samostatné obrazovky v tématu). */
+function NavRows({ label, rows }: { label: string; rows: NavRow[] }) {
+  if (rows.length === 0) return null;
+  return (
+    <nav aria-label={label} className="flex flex-col overflow-hidden rounded-lg border border-line bg-surface">
+      {rows.map((r, i) => (
+        <button key={r.id} type="button" onClick={r.onClick} className={`flex items-center px-3 py-3 gap-3 text-left ${i > 0 ? 'border-t border-line' : ''}`}>
+          <span aria-hidden="true" className="w-7 shrink-0 text-center text-xl">
+            {r.icon}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold">{r.title}</span>
+              {r.badge && <span className="rounded-full bg-accent px-2 text-xs text-on-act">{r.badge}</span>}
+            </span>
+            {r.sub && <span className="block text-sm text-muted">{r.sub}</span>}
+            {r.state && <span className="block text-sm">{r.state}</span>}
+          </span>
+          <span aria-hidden="true" className="shrink-0 text-muted">
+            ›
+          </span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
 /**
  * Osobní nastavení: úvodní obrazovka (hledání, karta Rychlé a šest témat) a obrazovka jednoho tématu.
  * Stejné členění na telefonu i na počítači; liší se jen tím, které zařízení má vlastní téma (to druhé je v Pokročilém).
  * Téma je v adrese (`?tema=`), takže funguje tlačítko Zpět i odkaz přímo na nastavení (`?nastaveni=klíč`).
+ * V tématu jsou nejdřív jen základní volby (seznam je ve schématu), zbytek je pod „Vše“; dlouhé části mají vlastní obrazovku (`?cast=`).
  */
 export function SettingsPage() {
   const [view, setView] = useState<'settings' | 'guide'>('settings');
@@ -124,6 +174,9 @@ export function SettingsPage() {
   const asked = queryParam(search, 'tema');
   // Odkaz přímo na nastavení otevře téma, ve kterém nastavení leží.
   const topic: PersonalTopic | null = (PERSONAL_TOPICS as readonly string[]).includes(asked) ? (asked as PersonalTopic) : wantedKey && registry.get(wantedKey) ? topicOf(wantedKey) : null;
+  const partAsked = queryParam(search, 'cast');
+  const part: PartId | null = topic && partAsked in PARTS && PARTS[partAsked as PartId].topic === topic ? (partAsked as PartId) : null;
+  const { themes } = useThemes();
   const [query, setQuery] = useState('');
   // Pro které zařízení se mění společná témata: Oboje (výchozí), nebo jen jeden druh zařízení (volí se v Pokročilém).
   const [chosen, setChosen] = useState<'both' | 'desktop' | 'phone'>('both');
@@ -175,14 +228,24 @@ export function SettingsPage() {
   // Klíče témat se počítají jednou; co se na daném zařízení nikdy neprojeví, se u společných témat nenabízí.
   const keysOf = useMemo(() => Object.fromEntries(PERSONAL_TOPICS.map((id) => [id, new Set(topicKeys(registry, id))])) as Record<PersonalTopic, Set<string>>, []);
   const useful = (key: string) => target === 'both' || usefulOnKind(target, key);
-  const form = (allowed: (d: SettingDef) => boolean, extra: { bare?: boolean; searchText?: string; plainOrder?: readonly string[] }) => (
+  const form = (allowed: (d: SettingDef) => boolean, extra: { bare?: boolean; searchText?: string; plainOrder?: readonly string[]; plainFull?: boolean }) => (
     <SettingsForm registry={registry} values={values} origins={origins} editScope={editScope} onChange={change} onReset={reset} issues={[]} allowedKeys={allowed} categoryOrder={PERSONAL_ORDER} {...extra} />
   );
   const ownOrigin = (key: string) => settings.origins[key] === 'user' || settings.origins[key] === 'userDevice';
-  const open = (id: PersonalTopic | null) => {
+  const open = (id: PersonalTopic | null, partId?: PartId) => {
     setMsg(null);
-    navigate(id ? `/nastaveni?tema=${id}` : '/nastaveni');
+    navigate(id ? `/nastaveni?tema=${id}${partId ? `&cast=${partId}` : ''}` : '/nastaveni');
   };
+  const themeName = (id: unknown): string => {
+    const th = themes.find((x) => x.id === id);
+    return th ? (th.builtin ? t(th.name) : th.name) : String(id ?? '');
+  };
+  /** Souhrn současného stavu tématu z hodnot na tomto zařízení („Zvuky hry zapnuté · hlasitost 60 %“). */
+  const summaryOf = (id: PersonalTopic): string =>
+    TOPIC_SUMMARY[id]
+      .filter((k) => usefulOnKind(here, k))
+      .map((k) => summaryPart(registry.get(k)!, settings.values[k], k === 'ui.themeId' ? themeName(settings.values[k]) : undefined))
+      .join(' · ');
 
   const head = (
     <>
@@ -216,46 +279,61 @@ export function SettingsPage() {
             <Card title={t('settings.quick')} foldable={false}>
               {form((d) => PERSONAL_QUICK.includes(d.key), { plainOrder: PERSONAL_QUICK })}
             </Card>
-            <nav aria-label={t('settings.sections')} className="flex flex-col overflow-hidden rounded-lg border border-line bg-surface">
-              {homeTopics(here).map((id, i) => {
+            <NavRows
+              label={t('settings.sections')}
+              rows={homeTopics(here).map((id) => {
                 const changed = [...keysOf[id]].filter(ownOrigin).length;
-                return (
-                  <button key={id} type="button" onClick={() => open(id)} className={`flex items-center px-3 py-3 gap-3 text-left ${i > 0 ? 'border-t border-line' : ''}`}>
-                    <span aria-hidden="true" className="w-7 shrink-0 text-center text-xl">
-                      {TOPIC_ICON[id]}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-semibold">{t(`settings.topic.${id}`)}</span>
-                      <span className="block text-sm text-muted">{t(`settings.topic.${id}.help`)}</span>
-                    </span>
-                    {changed > 0 && <span className="shrink-0 rounded-full bg-accent px-2 text-xs text-on-act">{t('settings.topic.changed', { n: changed })}</span>}
-                    <span aria-hidden="true" className="shrink-0 text-muted">
-                      ›
-                    </span>
-                  </button>
-                );
+                return { id, icon: TOPIC_ICON[id], title: t(`settings.topic.${id}`), sub: t(`settings.topic.${id}.help`), state: summaryOf(id) || undefined, badge: changed > 0 ? t('settings.topic.changed', { n: changed }) : undefined, onClick: () => open(id) };
               })}
-            </nav>
+            />
           </>
         )}
       </div>
     );
   }
 
-  // ---------- knihovna zvuků: vlastní obrazovka, ať téma Zvuky není dlouhé ----------
-  if (topic === 'sound' && queryParam(search, 'cast') === 'knihovna')
+  // ---------- samostatná obrazovka uvnitř tématu (motivy, pořadí widgetů, knihovna zvuků, sady, diagnostika) ----------
+  if (part)
     return (
       <div className="flex flex-col gap-3">
         {head}
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => open('sound')}>← {t('settings.topic.sound')}</Button>
+          <Button onClick={() => open(topic)}>
+            ← {TOPIC_ICON[topic]} {t(`settings.topic.${topic}`)}
+          </Button>
         </div>
-        <SoundLibrary />
+        {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
+        {remote && !other ? (
+          <Spinner label={t('app.loading')} />
+        ) : part === 'knihovna' ? (
+          <SoundLibrary />
+        ) : part === 'motivy' ? (
+          <ThemeChooser onPick={(id) => change('ui.themeId', id)} current={String(values['ui.themeId'])} />
+        ) : part === 'poradi' ? (
+          <Card title={`📱 ${t('mobile.order.title')}`} foldable={false}>
+            <MobileOrderEditor values={values} onChange={change} />
+          </Card>
+        ) : part === 'sady' ? (
+          <SettingsShare />
+        ) : (
+          <Diagnostics />
+        )}
       </div>
     );
 
   // ---------- jedno téma ----------
   const otherDevice = here === 'phone' ? 'desktop' : 'phone';
+  const allKeys = [...keysOf[topic]].filter(useful);
+  const basic = basicKeys(registry, topic).filter(useful);
+  // Úrovně má téma, které má základní seznam a k němu ještě něco navíc. Odkaz na nastavení mimo základní seznam ukáže vše.
+  const hasLevels = topic !== 'advanced' && basic.length > 0 && basic.length < allKeys.length;
+  const wantedBeyond = !!wantedKey && allKeys.includes(wantedKey) && !basic.includes(wantedKey);
+  const level: 'basic' | 'all' = !hasLevels || wantedBeyond || settings.values['ui.settingsLevel'] === 'all' ? 'all' : 'basic';
+  const setLevel = (v: 'basic' | 'all') => {
+    void saveUserSetting('ui.settingsLevel', v, true).catch(fail);
+    if (wantedKey) navigate(`/nastaveni?tema=${topic}`);
+  };
+  const parts = (Object.keys(PARTS) as PartId[]).filter((id) => PARTS[id].topic === topic);
   return (
     <div className="flex flex-col gap-3">
       {head}
@@ -307,34 +385,42 @@ export function SettingsPage() {
               </Button>
             </div>
           </Card>
-          <SettingsShare />
-          <Diagnostics />
         </>
+      )}
+      <NavRows
+        label={t('settings.parts')}
+        rows={parts.map((id) => ({ id, icon: PARTS[id].icon, title: t(PARTS[id].title), state: id === 'motivy' ? themeName(values['ui.themeId']) : undefined, onClick: () => open(topic, id) }))}
+      />
+      {hasLevels && (
+        <Tabs
+          tabs={[
+            { id: 'basic' as const, label: t('settings.level.basic') },
+            { id: 'all' as const, label: t('settings.level.all', { n: allKeys.length }) },
+          ]}
+          value={level}
+          onChange={setLevel}
+        />
       )}
       {remote && !other ? (
         <Spinner label={t('app.loading')} />
       ) : (
         <>
-          {topic === 'phone' && (
-            <Card title={`📱 ${t('mobile.order.title')}`} foldId="nastaveni|poradi-telefon">
-              <MobileOrderEditor values={values} onChange={change} />
-            </Card>
-          )}
-          {topic === 'look' && <ThemeChooser onPick={(id) => change('ui.themeId', id)} current={String(values['ui.themeId'])} />}
           {topic === 'advanced' ? (
             <Card title={t('settings.advanced.memory')} foldId="nastaveni|pamet-rozhrani" defaultOpen={false}>
               <p className="mb-2 text-sm text-muted">{t('settings.advanced.memoryHelp')}</p>
               {form((d) => keysOf.advanced.has(d.key), { bare: true })}
             </Card>
+          ) : level === 'basic' ? (
+            <>
+              {form((d) => basic.includes(d.key), { plainOrder: basic, plainFull: true })}
+              <Button className="self-start" onClick={() => setLevel('all')}>
+                {tCount('settings.level.more', allKeys.length - basic.length)} ›
+              </Button>
+            </>
           ) : (
             form((d) => keysOf[topic].has(d.key) && useful(d.key), { bare: true })
           )}
         </>
-      )}
-      {topic === 'sound' && (
-        <Button onClick={() => navigate('/nastaveni?tema=sound&cast=knihovna')}>
-          🎵 {t('settings.topic.soundLibrary')} ›
-        </Button>
       )}
     </div>
   );

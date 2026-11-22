@@ -790,6 +790,7 @@ const ui: SettingDef[] = [
   text('ui.statsSeason', { category: 'ui', mutability: A, scopes: USER }, '', 60),
   text('ui.statsCompare', { category: 'ui', mutability: A, scopes: USER }, '', 2000),
   text('ui.statsKind', { category: 'ui', mutability: A, scopes: USER }, 'all', 20),
+  text('ui.settingsLevel', { category: 'ui', mutability: A, scopes: USER }, 'basic', 20),
   text('ui.adminLast', { category: 'ui', mutability: A, scopes: USER }, '', 600),
   text('ui.foldState', { category: 'ui', mutability: A, scopes: USER }, '', 4000),
   int('ui.tableSideWidth', { category: 'ui', mutability: A, unit: 'px', scopes: USER }, 0, 0, 640),

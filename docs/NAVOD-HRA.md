@@ -329,6 +329,8 @@ Na telefonu jsou sázky, právě provedené akce, šance na výhru a bounty v je
 
 Stránka **Nastavení** začíná přehledem: nahoře hledání, pod ním karta **Rychlé** s nejčastějšími přepínači a šest témat: **U stolu**, **Zvuky a vibrace**, **Upozornění**, **Vzhled**, **Telefon** (na počítači **Počítač**) a **Pokročilé**. Klepnutím na téma se otevřou jen jeho volby, tlačítkem **Zpět na přehled** se vrátíš. Nastavení pro druhé zařízení, sdílení a obnovu nastavení a diagnostiku najdeš v Pokročilém.
 
+U každého tématu je v přehledu vidět současný stav (například „Zvuky hry zapnuté · hlasitost 60 %“). V tématu se nejdřív ukážou jen nejpoužívanější volby (**Základní**); tlačítkem **Vše** nebo **Ukázat i dalších … nastavení** se rozbalí všechny a aplikace si volbu pamatuje. Delší části mají vlastní obrazovku, na kterou vede řádek nahoře v tématu: **Motiv** (ve Vzhledu), **Pořadí widgetů** (v Telefonu), **Zvukové emotikony** (ve Zvucích), **Správa nastavení** a **Diagnostika účtu** (v Pokročilém).
+
 ### Nastavení u stolu
 
 Ozubené kolo **⚙️** u stolu (v horní liště, na telefonu i v nabídce ☰) otevře okno **Nastavení u stolu**: nejčastější přepínače (zvuky, zakrytí karet…), **Plánované tahy**, **Ukazování karet** a automatické odpovědi v turnaji. Na telefonu je tam i velikost prvků na stole a pořadí widgetů, na počítači rozložení panelů. Okno leží u dolního okraje, takže stůl zůstává vidět. Odkaz **Všechna nastavení** vede do Osobního nastavení.

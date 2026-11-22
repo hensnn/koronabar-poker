@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDefaultRegistry, homeTopics, isLegacyMobileKey, PERSONAL_QUICK, PERSONAL_TOPICS, scopeAllowed, t, TABLE_QUICK, topicKeys, topicOf, usefulOnKind } from '../index.js';
+import { basicKeys, createDefaultRegistry, homeTopics, isLegacyMobileKey, PERSONAL_BASIC, PERSONAL_QUICK, PERSONAL_TOPICS, scopeAllowed, summaryKey, summaryPart, t, TABLE_QUICK, TOPIC_SUMMARY, topicKeys, topicOf, usefulOnKind } from '../index.js';
 
 const reg = createDefaultRegistry();
 const personal = reg.all().filter((d) => !d.secret && scopeAllowed(d.scopes, 'user') && !isLegacyMobileKey(d.key));
@@ -62,5 +62,41 @@ describe('témata osobního nastavení', () => {
       expect(t(`settings.topic.${topic}`), topic).not.toBe(`settings.topic.${topic}`);
       expect(t(`settings.topic.${topic}.help`), topic).not.toBe(`settings.topic.${topic}.help`);
     }
+  });
+  it('úroveň Základní: existující nastavení svého tématu, každé jednou, a vždy jen část tématu', () => {
+    for (const topic of PERSONAL_TOPICS) {
+      const basic = PERSONAL_BASIC[topic];
+      expect(new Set(basic).size, topic).toBe(basic.length);
+      // nic se neztratí překlepem ani přesunem nastavení do jiného tématu
+      expect(basicKeys(reg, topic), topic).toEqual([...basic]);
+      if (basic.length > 0) expect(basic.length, topic).toBeLessThan(topicKeys(reg, topic).length);
+    }
+    // běžná témata úrovně mají, Pokročilé ne
+    for (const topic of ['table', 'sound', 'notify', 'look', 'phone', 'desktop'] as const) expect(PERSONAL_BASIC[topic].length, topic).toBeGreaterThan(2);
+    expect(PERSONAL_BASIC.advanced).toEqual([]);
+    // základní volby telefonu a počítače se na svém zařízení opravdu projeví
+    for (const k of PERSONAL_BASIC.phone) expect(usefulOnKind('phone', k), k).toBe(true);
+    for (const k of PERSONAL_BASIC.desktop) expect(usefulOnKind('desktop', k), k).toBe(true);
+    // volba úrovně je paměť rozhraní, ne běžné nastavení
+    expect(topicOf('ui.settingsLevel')).toBe('advanced');
+  });
+
+  it('souhrn u tématu: nastavení svého tématu s českým textem pro každou hodnotu', () => {
+    for (const topic of PERSONAL_TOPICS) {
+      const own = new Set(topicKeys(reg, topic));
+      for (const k of TOPIC_SUMMARY[topic]) {
+        const def = reg.get(k)!;
+        expect(own.has(k), `${topic}: ${k}`).toBe(true);
+        const keys = def.type === 'bool' ? [summaryKey(k, true), summaryKey(k, false)] : [summaryKey(k)];
+        for (const key of keys) expect(t(key), key).not.toBe(key);
+        if (def.type !== 'bool') expect(t(summaryKey(k)), k).toContain('{v}');
+      }
+    }
+    expect(summaryPart(reg.get('ui.sfxEnabled')!, false)).toBe('Zvuky hry vypnuté');
+    expect(summaryPart(reg.get('ui.sfxVolumePercent')!, 45)).toBe('hlasitost 45 %');
+    // výběr se ukáže názvem volby, chybějící hodnota výchozí hodnotou, motiv dodaným názvem
+    expect(summaryPart(reg.get('ui.autoRebuy')!, 'always')).toBe('rebuy: Vždy koupit');
+    expect(summaryPart(reg.get('ui.colorMode')!, undefined)).toBe('režim: Automaticky');
+    expect(summaryPart(reg.get('ui.themeId')!, 'x-1', 'Kasino')).toBe('Motiv Kasino');
   });
 });
