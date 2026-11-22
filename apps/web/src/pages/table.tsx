@@ -256,7 +256,7 @@ export function TablePage({ tableId }: { tableId: string }) {
   // Řádek nabídky (☰ na telefonu, „Další“ na počítači): ikona, popisek a případný počet.
   const menuRow = 'flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-2 text-left';
   const menuBtn = (key: string, icon: ReactNode, label: string, onClick: () => void, extra: { pressed?: boolean; badge?: number } = {}) => (
-    <button key={key} type="button" role="menuitem" className={menuRow} aria-pressed={extra.pressed} onClick={onClick}>
+    <button key={key} type="button" className={menuRow} aria-pressed={extra.pressed} onClick={onClick}>
       <span aria-hidden="true" className="w-6 shrink-0 text-center">
         {icon}
       </span>
@@ -508,11 +508,11 @@ function MoreMenu({ children }: { children: (close: () => void) => ReactNode }) 
   useEscape(open, () => setOpen(false));
   return (
     <span ref={box} className="relative">
-      <Button className="px-2" aria-haspopup="menu" aria-expanded={open} aria-label={t('table.more')} title={t('table.more')} onClick={() => setOpen((v) => !v)}>
+      <Button className="px-2" aria-haspopup="true" aria-expanded={open} aria-label={t('table.more')} title={t('table.more')} onClick={() => setOpen((v) => !v)}>
         ⋯
       </Button>
       {open && (
-        <div ref={menu} role="menu" aria-label={t('table.more')} className="absolute right-0 top-full z-30 mt-1 flex w-max max-w-[calc(100vw-1rem)] flex-col gap-1 rounded-md border border-line bg-surface p-2 shadow-lg">
+        <div ref={menu} role="group" aria-label={t('table.more')} className="absolute right-0 top-full z-30 mt-1 flex w-max max-w-[calc(100vw-1rem)] flex-col gap-1 rounded-md border border-line bg-surface p-2 shadow-lg">
           {children(() => setOpen(false))}
         </div>
       )}
