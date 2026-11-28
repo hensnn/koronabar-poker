@@ -808,6 +808,8 @@ const ui: SettingDef[] = [
   bool('ui.hideMyCards', { category: 'ui', mutability: A, scopes: USER }, false),
   bool('ui.chipLeaderCrown', { category: 'ui', mutability: A, scopes: USER }, true),
   bool('ui.bountyHunterNet', { category: 'ui', mutability: A, scopes: USER }, true),
+  bool('ui.statusTakeover', { category: 'ui', mutability: A, scopes: USER }, true),
+  int('ui.statusTakeoverMs', { category: 'ui', mutability: A, scopes: USER, unit: 'ms', dependsOn: { key: 'ui.statusTakeover', truthy: true } }, 2800, 800, 8000, 100),
   // The player card at the table (opened from the name plate) closes by itself after this many seconds; 0 = stays open.
   int('ui.playerCardSeconds', { category: 'ui', mutability: A, unit: 's', scopes: USER }, 5, 0, 60),
   choice('ui.winImpact', { category: 'ui', mutability: A, scopes: USER }, 'full', ['off', 'subtle', 'full']),
@@ -905,6 +907,7 @@ const ui: SettingDef[] = [
   // Sound when the chip leader's crown or the bounty hunter's net moves to another player.
   bool('ui.sfxStatus', { category: 'ui', mutability: A, scopes: USER }, true),
   int('ui.sfxStatusDelayMs', { category: 'ui', mutability: A, scopes: USER, unit: 'ms', dependsOn: { key: 'ui.sfxStatus', truthy: true } }, 1200, 0, 5000, 100),
+  int('ui.sfxStatusVolumePercent', { category: 'ui', mutability: A, scopes: USER, unit: '%', dependsOn: { key: 'ui.sfxStatus', truthy: true } }, 160, 50, 300, 10),
   // How many one-tap sound emotes (favourites first, then the most recently used) the quick row at the table shows.
   int('sounds.quickCount', { category: 'sounds', mutability: A, scopes: USER, unit: 'x' }, 6, 0, 24),
   bool('ui.sfxAllIn', { category: 'ui', mutability: A, scopes: USER }, true),

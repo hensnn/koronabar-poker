@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { TableView } from '@kb/game-core';
 import { createDefaultRegistry } from '@kb/shared';
-import { SFX_THEMES, detectSfx, sfxLengthMs, statusSfxDelay, statusSfxDue, warningMarks, warningPlan } from './sfx';
+import { SFX_THEMES, detectSfx, sfxLengthMs, statusSfxDelay, statusSfxDue, statusSfxVolume, warningMarks, warningPlan } from './sfx';
+import { takeoverMs } from './status-takeover';
 import { isUrgent } from './TimerRing';
 
 
@@ -107,5 +108,44 @@ describe('zvuk při změně statusu (koruna, podběrák)', () => {
   it('zvuky statusu jsou delší než znělky, po kterých hrají (nejsou to jen krátká pípnutí)', () => {
     expect(sfxLengthMs('crown', 'classic')).toBeGreaterThan(sfxLengthMs('winMe', 'classic'));
     expect(sfxLengthMs('net', 'classic')).toBeGreaterThan(sfxLengthMs('knockout', 'classic'));
+  });
+});
+
+// Owner's feedback (28. 11. 2026): the status sounds were far too quiet, and the change of holder deserved a real animation.
+describe('změna statusu: hlasitost a animace převzetí trofeje', () => {
+  const reg = createDefaultRegistry();
+  const def = (key: string) => reg.get(key)!.default;
+
+  it('zvuk statusu hraje hlasitěji než ostatní zvuky: obecná hlasitost krát vlastní zesílení', () => {
+    expect(statusSfxVolume({ 'ui.sfxVolumePercent': 60, 'ui.sfxStatusVolumePercent': 200 })).toBeCloseTo(1.2);
+    expect(statusSfxVolume({ 'ui.sfxVolumePercent': 50, 'ui.sfxStatusVolumePercent': 100 })).toBeCloseTo(0.5);
+    // nesmyslná nebo chybějící hodnota = bez zesílení; ztlumené zvuky zůstávají ztlumené
+    expect(statusSfxVolume({ 'ui.sfxVolumePercent': 50 })).toBeCloseTo(0.5);
+    expect(statusSfxVolume({ 'ui.sfxVolumePercent': 50, 'ui.sfxStatusVolumePercent': -3 })).toBeCloseTo(0.5);
+    expect(statusSfxVolume({ 'ui.sfxVolumePercent': 0, 'ui.sfxStatusVolumePercent': 300 })).toBe(0);
+    // výchozí nastavení opravdu zesiluje
+    expect(Number(def('ui.sfxStatusVolumePercent'))).toBeGreaterThan(100);
+  });
+
+  it('fanfára koruny i podběrák jsou delší než vteřina a delší než znělka výhry v každé sadě', () => {
+    for (const theme of SFX_THEMES) {
+      for (const name of ['crown', 'net'] as const) {
+        expect(sfxLengthMs(name, theme)).toBeGreaterThan(1000);
+        expect(sfxLengthMs(name, theme)).toBeGreaterThan(sfxLengthMs('winMe', theme));
+      }
+    }
+  });
+
+  it('animace převzetí trofeje: délka z nastavení; vypnutá, bez animací událostí nebo s omezeným pohybem se nehraje', () => {
+    const on = { 'ui.statusTakeover': true, 'ui.statusTakeoverMs': 2800 };
+    expect(takeoverMs(on)).toBe(2800);
+    expect(takeoverMs({ ...on, 'ui.statusTakeover': false })).toBe(0);
+    expect(takeoverMs({ ...on, 'ui.eventAnimations': false })).toBe(0);
+    expect(takeoverMs({ ...on, 'ui.reducedMotion': true })).toBe(0);
+    expect(takeoverMs({ 'ui.statusTakeover': true })).toBe(0);
+    expect(takeoverMs({ ...on, 'ui.statusTakeoverMs': -1 })).toBe(0);
+    // výchozí: zapnutá a dost dlouhá na to, aby během ní dozněla celá fanfára
+    expect(def('ui.statusTakeover')).toBe(true);
+    for (const theme of SFX_THEMES) expect(Number(def('ui.statusTakeoverMs'))).toBeGreaterThan(sfxLengthMs('crown', theme));
   });
 });

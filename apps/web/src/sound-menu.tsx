@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { labelKey, t } from '@kb/shared';
 import { scaleLockFactor } from './scale-lock';
 import { saveUserSetting, useSettings } from './settings';
-import { playSfx, SFX_THEMES } from './table/sfx';
+import { playSfx, SFX_THEMES, statusSfxVolume } from './table/sfx';
 import { useEscape } from './ui';
 
 /** Přepínače zvuku v nabídce 🔊: každý řádek je osobní nastavení, které se uloží hned. */
@@ -77,6 +77,15 @@ export function SoundSwitches() {
           ))}
         </select>
       </label>
+      {/* Zvuk změny statusu zazní v turnaji jen občas; tady si ho hráč pustí hned a nastaví si hlasitost podle sebe. */}
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span>{t('sound.tryStatus')}</span>
+        {(['crown', 'net'] as const).map((name) => (
+          <button key={name} type="button" className="rounded-md border border-line bg-surface px-2 py-1 text-sm" onClick={() => playSfx(name, statusSfxVolume(settings.values as Record<string, unknown>), true)}>
+            {t(name === 'crown' ? 'sound.tryCrown' : 'sound.tryNet')}
+          </button>
+        ))}
+      </div>
       <div className="flex gap-2 border-t border-line pt-2">
         <button type="button" className="rounded-md border border-line bg-surface px-2 py-1 text-sm" onClick={() => setAll(false)}>
           {t('sound.allOff')}

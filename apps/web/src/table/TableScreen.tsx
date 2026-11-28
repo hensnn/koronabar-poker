@@ -28,7 +28,8 @@ import { Amount } from './Chips';
 import { amountInRange } from './amount';
 import { Countdown, TimerBar, useUrgent } from './TimerRing';
 import { useThemeToken } from '../theme/ThemeProvider';
-import { useStatusSfx, useTableSfx } from './sfx';
+import { useTableSfx } from './sfx';
+import { StatusTakeoverFx, useStatusTakeover } from './status-takeover';
 import { useActionBubbles, type Bubble } from './actions-feed';
 import { MobileMid } from './mobile-ui';
 import { avatarClasses, LookName, useLook, useMyTableLook } from '../cosmetics-client';
@@ -239,9 +240,10 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
   // Nejlepší bounty hunter turnaje (kdo zatím získal na bounty nejvíc) má u jména podběrák; jde vypnout stejně jako koruna.
   const netOn = useSettings().values['ui.bountyHunterNet'] !== false;
   const hunterId = netOn ? bountyHunterOf(tourInfo?.standings) : null;
-  // Zvukový doprovod, když korunu nebo podběrák získá jiný hráč (osobní nastavení „Zvuk změny statusu“).
-  useStatusSfx('crown', leaderId, !!tourInfo);
-  useStatusSfx('net', hunterId, !!tourInfo);
+  // Když korunu nebo podběrák získá jiný hráč: zvuk (osobní nastavení „Zvuk změny statusu“) a animace převzetí trofeje přes stůl.
+  // U jména se trofej ukazuje podle `shown`: během letu ji nemá nikdo, po dosednutí nový držitel.
+  const crown = useStatusTakeover('crown', leaderId, !!tourInfo);
+  const net = useStatusTakeover('net', hunterId, !!tourInfo);
   const notices = useTableNotices(tableId);
   const waitInfo = useSettings().values['ui.tableWaitInfo'] !== false;
   const roomSize = useTableSize();
@@ -359,6 +361,15 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
           </div>
         )}
         {fx.length > 0 && <TableFx fx={fx} view={view} viewerSeat={view.viewerSeat ?? 0} spread={seatSpread(compactSeats, view.info.seatCount)} />}
+        <StatusTakeoverFx
+          takeovers={[crown.takeover, net.takeover]}
+          posOf={(id) => {
+            const s = view.seats.find((x) => x.playerId === id);
+            return s ? seatPosition(s.seat, viewerSeat, info.seatCount, spread) : null;
+          }}
+          nameOf={(id) => view.seats.find((x) => x.playerId === id)?.name ?? tourInfo?.standings.find((p) => p.userId === id)?.name ?? ''}
+          icons={{ crown: '👑', net: <NetIcon /> }}
+        />
         {notices.length > 0 && (
           <div role="status" className="pointer-events-none absolute inset-x-0 top-2 z-20 flex flex-col items-center gap-1">
             {notices.map((n) => (
@@ -479,7 +490,7 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
                 // Karta hráče se otevírá jen ze jmenovky (najetí myší, klepnutí), ne z karet ani ze žetonů; z klávesnice při zaměření sedadla.
                 onFocus={seat ? (e) => e.target === e.currentTarget && e.currentTarget.matches(':focus-visible') && setHoverSeat(n) : undefined} onBlur={seat ? () => setHoverSeat((h) => (h === n ? null : h)) : undefined} style={{ left: `${pos.left}%`, top: `${pos.top}%`, zIndex: seatZ(n, seat) }}>
                 {seat ? (
-                  <Seat seat={seat} view={view} chipLeader={seat.playerId === leaderId} bountyHunter={seat.playerId === hunterId} mine={seat.playerId === userId} offset={clockOffset} inBb={inBb} oddsPct={mainOdds?.entries.find((e) => e.seat === seat.seat)} sound={soundBubbles[seat.playerId]} action={actionBubbles[seat.seat]} deal={deal} dealFrom={view.buttonSeat !== null ? seatPosition(view.buttonSeat, viewerSeat, info.seatCount, spread) : undefined} dealTo={pos} bubbleSide={pos.top > 62 ? (pos.left < 50 ? 'left' : 'right') : undefined} compact={compactSeats} edge={pos.left < SEAT_EDGE ? 'left' : pos.left > 100 - SEAT_EDGE ? 'right' : undefined} onNameHover={(on) => setHoverSeat((h) => (on ? n : h === n ? null : h))} onNameClick={() => setPinnedSeat((p) => (p === n ? null : n))} onShowCard={seat.playerId === userId && showBar ? (i) => void run(table.show(tableId, i)) : undefined} />
+                  <Seat seat={seat} view={view} chipLeader={seat.playerId === crown.shown} bountyHunter={seat.playerId === net.shown} mine={seat.playerId === userId} offset={clockOffset} inBb={inBb} oddsPct={mainOdds?.entries.find((e) => e.seat === seat.seat)} sound={soundBubbles[seat.playerId]} action={actionBubbles[seat.seat]} deal={deal} dealFrom={view.buttonSeat !== null ? seatPosition(view.buttonSeat, viewerSeat, info.seatCount, spread) : undefined} dealTo={pos} bubbleSide={pos.top > 62 ? (pos.left < 50 ? 'left' : 'right') : undefined} compact={compactSeats} edge={pos.left < SEAT_EDGE ? 'left' : pos.left > 100 - SEAT_EDGE ? 'right' : undefined} onNameHover={(on) => setHoverSeat((h) => (on ? n : h === n ? null : h))} onNameClick={() => setPinnedSeat((p) => (p === n ? null : n))} onShowCard={seat.playerId === userId && showBar ? (i) => void run(table.show(tableId, i)) : undefined} />
                 ) : info.tournament ? null : (
                   <button className="tk-seat-empty" disabled={seated} onClick={() => setDialog({ kind: 'join', seat: n })}>
                     {t('table.sit')}

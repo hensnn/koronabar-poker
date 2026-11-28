@@ -598,6 +598,102 @@ h3,
 @media (prefers-reduced-motion: reduce) {
   .tk-crown { animation: none; }
 }
+/* Trophy takeover (crown of the chip leader, landing net of the best bounty hunter): the trophy lifts off the previous
+   holder (or appears mid-table), grows in the middle of the table with rotating rays and the new holder's name, then flies
+   to the new holder's seat and lands with a ring. Positions come from CSS variables in table percentages; the whole run
+   lasts --kd-takeover-ms (personal setting). With no new holder at this table ([data-away]) the trophy flies off upwards. */
+.kd-takeover { --kd-mid-left: 50%; --kd-mid-top: 38%; position: absolute; inset: 0; }
+.kd-takeover-trophy {
+  position: absolute;
+  left: var(--kd-to-left, var(--kd-mid-left));
+  top: var(--kd-to-top, var(--kd-mid-top));
+  display: inline-flex;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: var(--tk-color-accent);
+  filter: drop-shadow(0 0 calc(var(--spacing) * 2) var(--tk-color-turnGlow));
+  transform: translate(-50%, -50%);
+  animation: kd-takeover-fly var(--kd-takeover-ms) cubic-bezier(0.45, 0, 0.3, 1) both;
+}
+.kd-takeover[data-away] .kd-takeover-trophy { animation-name: kd-takeover-away; }
+@keyframes kd-takeover-fly {
+  0% { left: var(--kd-from-left, var(--kd-mid-left)); top: var(--kd-from-top, var(--kd-mid-top)); transform: translate(-50%, -50%) scale(0.6); opacity: 0; }
+  8% { left: var(--kd-from-left, var(--kd-mid-left)); top: var(--kd-from-top, var(--kd-mid-top)); transform: translate(-50%, -50%) scale(1.5) rotate(-12deg); opacity: 1; }
+  30% { left: var(--kd-mid-left); top: var(--kd-mid-top); transform: translate(-50%, -50%) scale(4.4) rotate(10deg); }
+  40% { left: var(--kd-mid-left); top: var(--kd-mid-top); transform: translate(-50%, -50%) scale(5) rotate(-9deg); }
+  50% { left: var(--kd-mid-left); top: var(--kd-mid-top); transform: translate(-50%, -50%) scale(4.5) rotate(8deg); }
+  60% { left: var(--kd-mid-left); top: var(--kd-mid-top); transform: translate(-50%, -50%) scale(5) rotate(-6deg); }
+  72% { left: var(--kd-mid-left); top: var(--kd-mid-top); transform: translate(-50%, -50%) scale(4.6) rotate(0deg); opacity: 1; }
+  94% { left: var(--kd-to-left); top: var(--kd-to-top); transform: translate(-50%, -50%) scale(1.6); opacity: 1; }
+  100% { left: var(--kd-to-left); top: var(--kd-to-top); transform: translate(-50%, -50%) scale(1); opacity: 0; }
+}
+@keyframes kd-takeover-away {
+  0% { left: var(--kd-from-left, var(--kd-mid-left)); top: var(--kd-from-top, var(--kd-mid-top)); transform: translate(-50%, -50%) scale(0.6); opacity: 0; }
+  8% { left: var(--kd-from-left, var(--kd-mid-left)); top: var(--kd-from-top, var(--kd-mid-top)); transform: translate(-50%, -50%) scale(1.5) rotate(-12deg); opacity: 1; }
+  30% { left: var(--kd-mid-left); top: var(--kd-mid-top); transform: translate(-50%, -50%) scale(4.4) rotate(10deg); }
+  45% { left: var(--kd-mid-left); top: var(--kd-mid-top); transform: translate(-50%, -50%) scale(5) rotate(-9deg); }
+  60% { left: var(--kd-mid-left); top: var(--kd-mid-top); transform: translate(-50%, -50%) scale(4.5) rotate(8deg); }
+  75% { left: var(--kd-mid-left); top: var(--kd-mid-top); transform: translate(-50%, -50%) scale(4.6) rotate(0deg); opacity: 1; }
+  100% { left: var(--kd-mid-left); top: -12%; transform: translate(-50%, -50%) scale(2); opacity: 0; }
+}
+/* Rotating rays behind the trophy while it is shown mid-table. */
+.kd-takeover-rays {
+  position: absolute;
+  left: var(--kd-mid-left);
+  top: var(--kd-mid-top);
+  width: calc(var(--spacing) * 64);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: repeating-conic-gradient(color-mix(in srgb, var(--tk-color-turnGlow) 70%, transparent) 0deg 9deg, transparent 9deg 24deg);
+  -webkit-mask-image: radial-gradient(circle, black 12%, transparent 68%);
+  mask-image: radial-gradient(circle, black 12%, transparent 68%);
+  transform: translate(-50%, -50%);
+  animation: kd-takeover-rays var(--kd-takeover-ms) linear both;
+}
+@keyframes kd-takeover-rays {
+  0%, 18% { opacity: 0; transform: translate(-50%, -50%) scale(0.3) rotate(0deg); }
+  32% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(50deg); }
+  70% { opacity: 1; transform: translate(-50%, -50%) scale(1.05) rotate(190deg); }
+  82%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.4) rotate(240deg); }
+}
+/* Who takes the trophy: a caption under the big trophy. */
+.kd-takeover-caption {
+  position: absolute;
+  left: var(--kd-mid-left);
+  top: calc(var(--kd-mid-top) + 24%);
+  max-width: 86%;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform: translate(-50%, -50%);
+  animation: kd-takeover-caption var(--kd-takeover-ms) ease-out both;
+}
+@keyframes kd-takeover-caption {
+  0%, 22% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+  32% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+  38%, 74% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  84%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.9); }
+}
+/* Landing ring at the new holder's seat. */
+.kd-takeover-ring {
+  position: absolute;
+  left: var(--kd-to-left);
+  top: var(--kd-to-top);
+  width: calc(var(--spacing) * 16);
+  aspect-ratio: 1;
+  box-shadow: 0 0 calc(var(--spacing) * 4) var(--tk-color-turnGlow);
+  transform: translate(-50%, -50%);
+  animation: kd-takeover-ring var(--kd-takeover-ms) ease-out both;
+}
+@keyframes kd-takeover-ring {
+  0%, 88% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+  91% { opacity: 1; transform: translate(-50%, -50%) scale(0.6); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(2.6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kd-takeover-layer { display: none; }
+}
 /* Landing net of the best bounty hunter: sits next to the name like the crown and arrives with the same motion. */
 .tk-hunter {
   display: inline-flex;
@@ -1343,7 +1439,6 @@ label:has(> select) { min-width: 0; max-width: 100%; }
 /* Dva plánované tahy v jednom místě (Fold a Check / Fold, Check a Call) jsou úzké: menší písmo, aby se popisek vešel celý. */
 [data-mobile-modern]:not([data-landscape]) .tk-actionbar .tk-plan-btn { padding-inline: 1px; font-size: 0.72rem; overflow-wrap: anywhere; }
 [data-mobile-modern]:not([data-landscape]) .tk-actionbar .tk-plan-btn:only-child { font-size: 0.85rem; }
-.kd-plan-note { font-size: 0.65rem; line-height: 1.1; margin: 0; }
 /* V místě schovaného posuvníku je mimo můj tah krátký popisek, k čemu tlačítka pod ním jsou. */
 [data-mobile-modern]:not([data-landscape]) .tk-actionbar { position: relative; }
 [data-mobile-modern]:not([data-landscape]) .tk-actionbar[data-turn='wait']::before { content: attr(data-wait-hint); position: absolute; inset: calc(var(--spacing) * 4) calc(var(--spacing) * 3) auto; text-align: center; font-size: 0.75rem; line-height: 1.2; color: var(--tk-color-textMuted); pointer-events: none; }

@@ -1124,3 +1124,24 @@ Zadání: 14 bodů (chat před turnajem, časomíra, odměna na hlavu, Rabbit hu
 - Testy (`sfx.test.ts`): čtení zpoždění z nastavení; výchozí zpoždění je delší než znělka výhry i vyřazení v každé sadě zvuků.
 - Ověřeno v prohlížeči: při dvou změnách chipleadera zazněla fanfára 1,3 s po znělce výhry. Ověřeno měřením přehrávaných tónů, ne poslechem; podběrák naživo ověřen nebyl (zkušební turnaj nebyl bounty).
 - Připomenutí pravidel: koruna (a tím i její zvuk) se uděluje až od tří hráčů ve hře a jen při jediném vedoucím; při prvním načtení stolu je ticho.
+
+### Plánované tahy se nulují s koncem kola sázek i handy (28. 11. 2026 v noci)
+- **Zadání majitele:** „po ukončení kola by se měly vynulovat plánované tahy“. Na dotaz, co přesně, zvolil obojí: konec kola sázek i konec handy.
+- **Dřív:** po provedení se plán zrušil vždy, ale Fold, Check / Fold, Check a All-in zvolené až po vlastním tahu přešly do dalšího kola sázek a provedly se dřív, než hráč uviděl novou kartu (jen Call se s novou kartou rušil). Tah zvolený po složení karet nebo mezi handami platil pro příští handu.
+- **Nově (`plan.ts`):** plán je vázaný na stůl, handu a kolo sázek (ulici), ve kterém vznikl. S novou kartou na stole se zruší každý plán, i když je hráč hned na tahu. Po složení, po all-inu a mezi handami se plánované tahy nenabízejí (`offeredPlans` vrací prázdný seznam) a plán bez rozehrané handy nevznikne (`setPlan`). Zmizel popisek „Platí pro příští handu“ (klíč `table.plan.nextHand`, styl `kd-plan-note`), stav `bind` a pole `fromHand`.
+- **Tlačítka se dál nehýbou:** nenabízený tah je jen neviditelný, lišta má stejnou výšku.
+- Testy: `plan.test.ts` (konec kola sázek pro všechny plány a všechny přechody ulic, konec handy, nic mezi handami) a `plan-live.test.ts` (na skutečných hrách se plán z minulého kola opravdu dočká mého tahu a zruší se, žádný se neprovede v jiném kole, mimo rozehranou handu se nic nenabízí).
+- Prohlížeč (zkušební turnaj se třemi klidnými boty): plán zvolený před flopem se po otočení flopu zrušil a akční tlačítka čekala na mě; plán zvolený na flopu se ve stejném kole provedl (135 ms po začátku tahu).
+- Návod: `docs/NAVOD-HRA.md` (oddíl o plánovaných tazích), nápověda `guide.s.special.10`, `guide.s.table.2` a `table.plan.help`.
+
+### Zvuk změny statusu výrazněji a animace převzetí trofeje (28. 11. 2026 v noci)
+- **Zadání majitele:** zvuky při změně statusu jsou hrozně slabé, zvolit výraznější a doplnit výraznější animací převzetí trofeje.
+- **Proč byly slabé:** každý tón hned po nasazení doznívá (hlasitost klesá po přímce v decibelech), takže i „dlouhý“ tón je po čtvrtině délky o 20 dB tišší. Fanfára měla navíc jen 6 hlasů se stejnou hlasitostí jako ostatní zvuky.
+- **Zvuk (`sfx.ts`):** tóny umí držet plnou hlasitost (`hold`), než začnou doznívat. Koruna: úder tympánu, „ta-ta-ta-tááá“ ve dvou oktávách, držený akord přes tři oktávy, činel a zvonivá ozdoba (17 hlasů, 1,7 s). Podběrák: švihnutí, hlasité žbluňknutí se šplouchnutím, bublinky a krátké „mám ho“ (1,8 s).
+- **Hlasitost:** nové osobní nastavení `ui.sfxStatusVolumePercent` (výchozí 160 %, 50 až 300): zvuk statusu hraje hlasitěji než ostatní zvuky. Zesílené zvuky jdou přes omezovač špiček (`loudOutput`), aby se součet hlasů nezkresloval.
+- **Zkouška zvuku:** v nabídce 🔊 jsou tlačítka „👑 Koruna“ a „Podběrák“, která zvuk přehrají hned (v turnaji zazní jen občas).
+- **Animace (`status-takeover.tsx`, styly `kd-takeover*`):** trofej se zvedne od dosavadního držitele (nebo se zjeví uprostřed), zvětší se doprostřed stolu s otáčející se září a štítkem „Nový chipleader / Nový nejlepší lovec bounty“ se jménem, pak doletí k novému držiteli a dosedne s kruhem. Když nový držitel sedí u jiného stolu, trofej po ukázání odletí nahoru. Během letu nemá trofej u jména nikdo, po dosednutí nový držitel. Zvuk začíná spolu s animací (po zpoždění `ui.sfxStatusDelayMs`).
+- **Nastavení:** `ui.statusTakeover` (zapnuto) a `ui.statusTakeoverMs` (výchozí 2800 ms). Animace se nehraje s vypnutými animacemi událostí ani s omezeným pohybem; trofej se pak jen objeví.
+- Testy: `sfx.test.ts` (hlasitost se zesílením, délky zvuků ve všech sadách, délka animace z nastavení a kdy se nehraje).
+- Prohlížeč (zkušební turnaj): koruna přešla z Majitele na BotB, zaznělo 17 hlasů fanfáry, let trval 2,8 s (změřené polohy: od místa Majitele doprostřed stolu ve velikosti asi 160 px a k místu BotB), koruna se u jména objevila až po dosednutí. Vzhled zkontrolován na počítači i na telefonu 375 × 812. **Neověřeno poslechem** (jen měřením naplánovaných tónů) a podběrák naživo (zkušební turnaj nebyl s bounty; vzhled jeho animace zkontrolován na zastaveném snímku).
+

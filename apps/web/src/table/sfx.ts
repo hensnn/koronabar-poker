@@ -52,7 +52,8 @@ export function warningPlan(warnSeconds: number, finalSeconds: number): { mark: 
   return plan.sort((a, b) => b.mark - a.mark);
 }
 
-type Tone = { f: number; to?: number; at: number; len: number; gain: number; type?: OscillatorType };
+/** `hold`: jak dlouho (s) tón drží plnou hlasitost, než začne doznívat; bez něj doznívá hned (úder, cinknutí). */
+type Tone = { f: number; to?: number; at: number; len: number; gain: number; type?: OscillatorType; hold?: number };
 
 /** Popis zvuků: tóny (frekvence, začátek a délka v sekundách) a šum (kliknutí, šustění). */
 type Noise = { at: number; len: number; gain: number; freq: number };
@@ -79,24 +80,69 @@ const DEF: Record<SfxName, { tones?: Tone[]; noise?: Noise; noises?: Noise[] }> 
   knockout: { tones: [{ f: 160, to: 70, at: 0, len: 0.35, gain: 0.5, type: 'sine' }], noise: { at: 0, len: 0.12, gain: 0.25, freq: 600 } },
   level: { tones: [{ f: 988, at: 0, len: 0.4, gain: 0.3, type: 'sine' }, { f: 1319, at: 0.12, len: 0.5, gain: 0.25, type: 'sine' }] },
   bubble: { tones: [{ f: 196, at: 0, len: 0.9, gain: 0.45, type: 'sine' }, { f: 392, at: 0, len: 0.7, gain: 0.2, type: 'sine' }] },
-  // Změna statusu u stolu. Koruna chipleadera: fanfára „ta-ta-ta-tá“ (tři stejné krátké tóny a dlouhý vyšší s akordem),
-  // ostřejší barvou než znělka výhry, aby se s ní nepletla. Podběrák lovce bounty: švihnutí a dvojí šplouchnutí.
+  // Změna statusu u stolu: má být slyšet přes všechno ostatní, proto držené (ne hned doznívající) tóny, víc hlasů a úder bubnu.
+  // Koruna chipleadera: úder tympánu, žesťová fanfára „ta-ta-ta-tááá“ (tři krátké tóny a dlouhý akord přes tři oktávy), činel a
+  // zvonivá ozdoba nahoře. Ostřejší barva než znělka výhry, aby se s ní nepletla.
   crown: {
+    noises: [
+      { at: 0, len: 0.14, gain: 0.5, freq: 320 },
+      { at: 0.44, len: 0.16, gain: 0.5, freq: 320 },
+      { at: 0.44, len: 1.1, gain: 0.3, freq: 7000 },
+    ],
     tones: [
-      ...[0, 0.14, 0.28].map((at) => ({ f: 784, at, len: 0.11, gain: 0.26, type: 'sawtooth' as const })),
-      { f: 1047, at: 0.44, len: 0.7, gain: 0.3, type: 'sawtooth' },
-      { f: 1319, at: 0.44, len: 0.7, gain: 0.16, type: 'triangle' },
-      { f: 523, at: 0.44, len: 0.7, gain: 0.16, type: 'triangle' },
+      { f: 150, to: 55, at: 0, len: 0.32, gain: 0.7, type: 'sine' },
+      ...[0, 0.14, 0.28].flatMap((at) => [
+        { f: 784, at, len: 0.13, gain: 0.4, type: 'sawtooth' as const, hold: 0.08 },
+        { f: 392, at, len: 0.13, gain: 0.3, type: 'square' as const, hold: 0.08 },
+      ]),
+      { f: 130, to: 50, at: 0.44, len: 0.45, gain: 0.7, type: 'sine' },
+      { f: 1047, at: 0.44, len: 1.3, gain: 0.45, type: 'sawtooth', hold: 0.75 },
+      { f: 1319, at: 0.44, len: 1.3, gain: 0.3, type: 'sawtooth', hold: 0.75 },
+      { f: 784, at: 0.44, len: 1.3, gain: 0.3, type: 'sawtooth', hold: 0.75 },
+      { f: 523, at: 0.44, len: 1.3, gain: 0.3, type: 'square', hold: 0.75 },
+      { f: 262, at: 0.44, len: 1.3, gain: 0.3, type: 'triangle', hold: 0.75 },
+      ...[2093, 2637, 3136, 4186].map((f, i) => ({ f, at: 0.72 + i * 0.1, len: 0.35, gain: 0.2, type: 'triangle' as const })),
     ],
   },
+  // Podběrák lovce bounty: švihnutí sítí, hlasité žbluňknutí se šplouchnutím, bublinky a krátké „mám ho“ na závěr.
   net: {
-    noises: Array.from({ length: 7 }, (_, i) => ({ at: i * 0.04, len: 0.07, gain: 0.3, freq: 700 + i * 450 })),
-    tones: [{ f: 560, to: 170, at: 0.3, len: 0.18, gain: 0.5, type: 'sine' }, { f: 240, to: 460, at: 0.5, len: 0.12, gain: 0.35, type: 'sine' }, { f: 300, to: 520, at: 0.66, len: 0.1, gain: 0.25, type: 'sine' }],
+    noises: [
+      ...Array.from({ length: 8 }, (_, i) => ({ at: i * 0.035, len: 0.08, gain: 0.45, freq: 600 + i * 500 })),
+      { at: 0.32, len: 0.5, gain: 0.7, freq: 1100 },
+      { at: 0.36, len: 0.55, gain: 0.4, freq: 3500 },
+    ],
+    tones: [
+      { f: 420, to: 70, at: 0.3, len: 0.34, gain: 0.8, type: 'sine', hold: 0.06 },
+      { f: 300, to: 620, at: 0.62, len: 0.12, gain: 0.45, type: 'sine' },
+      { f: 380, to: 760, at: 0.76, len: 0.1, gain: 0.4, type: 'sine' },
+      { f: 460, to: 920, at: 0.88, len: 0.1, gain: 0.35, type: 'sine' },
+      { f: 659, at: 1.02, len: 0.14, gain: 0.4, type: 'square', hold: 0.09 },
+      { f: 988, at: 1.16, len: 0.6, gain: 0.45, type: 'square', hold: 0.3 },
+      { f: 1319, at: 1.16, len: 0.6, gain: 0.25, type: 'triangle', hold: 0.3 },
+    ],
   },
 };
 
 let ctx: AudioContext | null = null;
 let unlockHooked = false;
+let limiter: DynamicsCompressorNode | null = null;
+
+/**
+ * Výstup pro zesílené zvuky (změna statusu hraje hlasitěji než ostatní): omezovač špiček, aby se součet mnoha hlasů při
+ * zesílení nad 100 % nezkresloval. Běžné zvuky jdou přímo na výstup jako dosud.
+ */
+function loudOutput(c: AudioContext): AudioNode {
+  if (!limiter || limiter.context !== c) {
+    limiter = c.createDynamicsCompressor();
+    limiter.threshold.value = -8;
+    limiter.knee.value = 4;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.2;
+    limiter.connect(c.destination);
+  }
+  return limiter;
+}
 
 function context(): AudioContext | null {
   const Ctor = typeof window === 'undefined' ? undefined : (window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext);
@@ -152,11 +198,12 @@ export function sfxLengthMs(name: SfxName, theme: SfxTheme): number {
   return Math.round(Math.max(0, ...ends) * 1000);
 }
 
-export function playSfx(name: SfxName, volume: number): void {
+export function playSfx(name: SfxName, volume: number, loud = false): void {
   const c = context();
   if (!c || volume <= 0) return;
   if (c.state === 'suspended') void c.resume().catch(() => undefined);
   const def = defFor(name);
+  const out = loud ? loudOutput(c) : c.destination;
   const t0 = c.currentTime + 0.01;
   for (const tone of def.tones ?? []) {
     const osc = c.createOscillator();
@@ -166,8 +213,9 @@ export function playSfx(name: SfxName, volume: number): void {
     if (tone.to) osc.frequency.exponentialRampToValueAtTime(tone.to, t0 + tone.at + tone.len);
     g.gain.setValueAtTime(0.0001, t0 + tone.at);
     g.gain.exponentialRampToValueAtTime(tone.gain * volume, t0 + tone.at + 0.01);
+    if (tone.hold && tone.hold > 0.01 && tone.hold < tone.len) g.gain.setValueAtTime(tone.gain * volume, t0 + tone.at + tone.hold);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + tone.at + tone.len);
-    osc.connect(g).connect(c.destination);
+    osc.connect(g).connect(out);
     osc.start(t0 + tone.at);
     osc.stop(t0 + tone.at + tone.len + 0.02);
   }
@@ -183,7 +231,7 @@ export function playSfx(name: SfxName, volume: number): void {
     const g = c.createGain();
     g.gain.setValueAtTime(n.gain * volume, t0 + n.at);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + n.at + n.len);
-    src.connect(filter).connect(g).connect(c.destination);
+    src.connect(filter).connect(g).connect(out);
     src.start(t0 + n.at);
   }
 }
@@ -270,35 +318,19 @@ export function statusSfxDelay(values: Record<string, unknown>): number {
 }
 
 /**
- * Zvukový doprovod změny statusu u stolu: `ready` říká, že údaje turnaje už dorazily (první stav se jen zapamatuje).
- * Status se mění na konci handy, kdy hraje znělka výhry nebo vyřazení, proto zvuk zazní až se zpožděním z nastavení.
- * Další změna dřív, než zazní, starý zvuk zruší (zazní jen ten poslední).
+ * Hlasitost zvuku změny statusu: obecná hlasitost zvuků krát vlastní zesílení (osobní nastavení v procentech, 100 = stejně
+ * hlasitě jako ostatní zvuky). Nesmyslná hodnota = bez zesílení.
  */
-export function useStatusSfx(name: 'crown' | 'net', holderId: string | null, ready: boolean): void {
-  const prev = useRef<string | null | undefined>(undefined);
-  const timer = useRef<number | null>(null);
-  useEffect(() => {
-    if (!ready) return;
-    const due = statusSfxDue(prev.current, holderId);
-    prev.current = holderId;
-    if (!due) return;
-    if (timer.current !== null) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      timer.current = null;
-      fireSfx(name);
-    }, statusSfxDelay(resolveFor().values as Record<string, unknown>));
-  }, [name, holderId, ready]);
-  useEffect(
-    () => () => {
-      if (timer.current !== null) window.clearTimeout(timer.current);
-    },
-    [],
-  );
+export function statusSfxVolume(values: Record<string, unknown>): number {
+  const base = Number(values['ui.sfxVolumePercent'] ?? 60) / 100;
+  const boost = Number(values['ui.sfxStatusVolumePercent']);
+  return base * (Number.isFinite(boost) && boost > 0 ? boost / 100 : 1);
 }
 
 /** Zvuk události mimo hook stolu (např. rebuy): respektuje zapnutí zvuků, hlasitost a zvuky událostí. */
 export function fireSfx(name: Sfx): void {
   const v = resolveFor().values as Record<string, unknown>;
   if (v['ui.sfxEnabled'] === false || v[SETTING[name]] === false) return;
-  playSfx(name, Number(v['ui.sfxVolumePercent'] ?? 60) / 100);
+  if (name === 'crown' || name === 'net') playSfx(name, statusSfxVolume(v), true);
+  else playSfx(name, Number(v['ui.sfxVolumePercent'] ?? 60) / 100);
 }
