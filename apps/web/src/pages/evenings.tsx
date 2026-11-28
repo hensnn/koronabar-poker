@@ -38,7 +38,7 @@ interface HandShowPlayer {
   nickname: string;
   hole: [string, string] | null;
   won: number;
-  role: 'loser' | 'winner' | 'best';
+  role: 'loser' | 'winner' | 'best' | 'beaten';
   five: string[] | null;
   desc: { key: string; params?: Record<string, string> } | null;
 }
@@ -436,6 +436,7 @@ function BadBeatHand({ hand, equity }: { hand: HandShow; equity: number }) {
 /** Handa večera: nejlepší kombinace, která na showdownu padla (pětice karet zvýrazněná). */
 function BestHandView({ hand }: { hand: HandShow & { userId: string; nickname: string } }) {
   const mine = hand.players.find((p) => p.role === 'best');
+  const beaten = hand.players.filter((p) => p.role === 'beaten');
   if (!mine) return null;
   return (
     <div className="flex flex-col gap-2 rounded-md border border-line bg-raised p-3">
@@ -443,6 +444,19 @@ function BestHandView({ hand }: { hand: HandShow & { userId: string; nickname: s
       <CardRow cards={mine.five ?? [...(mine.hole ?? []), ...hand.board]} marked={mine.hole ?? undefined} />
       {mine.desc && <p className="text-lg font-semibold">{t(mine.desc.key, mine.desc.params)}</p>}
       <p className="text-sm text-muted">{t('evening.bestHandLegend')}</p>
+      {/* Koho handa večera porazila: soupeři ze showdownu; kdo karty neukázal, je uvedený jen jménem. */}
+      {beaten.length > 0 && (
+        <div className="flex flex-col gap-1 border-t border-line pt-2">
+          <p className="text-sm font-semibold">{t('evening.bestHandBeat')}</p>
+          {beaten.map((p) => (
+            <div key={p.userId} className="flex flex-wrap items-center gap-2">
+              <span className="w-28 truncate text-sm font-semibold">{p.nickname}</span>
+              {p.hole ? <CardRow cards={p.hole} /> : <span className="text-sm text-muted">{t('evening.bestHandMucked')}</span>}
+              {p.desc && <span className="text-sm">{t(p.desc.key, p.desc.params)}</span>}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

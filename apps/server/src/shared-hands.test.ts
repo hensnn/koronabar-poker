@@ -152,6 +152,8 @@ describe('handa večera a smolař graficky', { timeout: 90_000 }, () => {
     await c.server.db.insert(schema.handPlayers).values([
       { handId: 'ev-1', userId: a, seat: 0, kind: 'tournament', playedAt: now, startStack: 1000, invested: 300, won: 600, hole: ['Ah', 'Kh'], revealed: true, showdown: true, handScore: score(['Ah', 'Kh'], board1) },
       { handId: 'ev-1', userId: b, seat: 1, kind: 'tournament', playedAt: now, startStack: 1000, invested: 300, won: 0, hole: ['Qs', 'Qd'], revealed: true, showdown: true, handScore: score(['Qs', 'Qd'], board1) },
+      // d došel na showdown a karty odhodil (muck): mezi poraženými je jen jménem
+      { handId: 'ev-1', userId: d, seat: 2, kind: 'tournament', playedAt: now, startStack: 1000, invested: 300, won: 0, hole: ['Jc', 'Ts'], revealed: false, showdown: false, handScore: score(['Jc', 'Ts'], board1) },
     ]);
     // ev-2: d prohrál s esy (90 %) proti sedmičkám, které dorovnaly trojici
     const board2 = ['2h', '7d', '9c', 'Kd', '7s'];
@@ -180,6 +182,13 @@ describe('handa večera a smolař graficky', { timeout: 90_000 }, () => {
     expect(mine.hole).toEqual(['Ah', 'Kh']);
     expect(mine.five).toHaveLength(5);
     expect(mine.five!.every((card) => card[1] === 'h')).toBe(true); // barva
+    // koho handa večera porazila: b s ukázanými kartami a kombinací, d jen jménem (karty odhodil)
+    const beaten = best.players.filter((p) => p.role === 'beaten');
+    expect(beaten.map((p) => p.userId)).toEqual([b, d]);
+    expect(beaten[0]).toMatchObject({ hole: ['Qs', 'Qd'] });
+    expect(beaten[0]!.desc?.key).toBeTruthy();
+    expect(beaten[1]).toMatchObject({ hole: null, five: null, desc: null });
+    expect(JSON.stringify(best)).not.toContain('Jc');
     // hlasování o handě večera už neexistuje
     expect((c.server.evenings as unknown as Record<string, unknown>).startHandVote).toBeUndefined();
   });

@@ -76,13 +76,16 @@ export interface EveningSummary {
   bestHand: BestHand | null;
 }
 
-/** Hráč u handy pro zobrazení kartami: jeho karty (jen ukázané), kolik vyhrál, jeho nejlepší pětice a název kombinace. */
+/**
+ * Hráč u handy pro zobrazení kartami: jeho karty (jen ukázané), kolik vyhrál, jeho nejlepší pětice a název kombinace.
+ * `beaten` je soupeř, kterého handa večera na showdownu porazila; kdo karty neukázal, má jen jméno (karty ani kombinace se neprozradí).
+ */
 export interface HandShowPlayer {
   userId: string;
   nickname: string;
   hole: [string, string] | null;
   won: number;
-  role: 'loser' | 'winner' | 'best';
+  role: 'loser' | 'winner' | 'best' | 'beaten';
   five: string[] | null;
   desc: { key: string; params?: Record<string, string> } | null;
 }
@@ -651,7 +654,8 @@ export class EveningService {
   // ---------- handy pro zobrazení kartami ----------
 
   /**
-   * Handa pro grafické zobrazení: společné karty a hráči, kteří ukázali karty. Smolař (`loser`): on a vítězové handy; nejlepší kombinace (`best`): držitel.
+   * Handa pro grafické zobrazení: společné karty a hráči, kteří ukázali karty. Smolař (`loser`): on a vítězové handy; nejlepší kombinace (`best`): držitel
+   * a soupeři, které na showdownu porazila (`beaten`: měli slabší kombinaci; kdo karty neukázal, je uvedený jen jménem).
    * U handy, jejíž podrobnosti už byly smazány, nebo bez ukázaných karet se vrací `null`.
    */
   private async handShow(handId: string, focus: 'loser' | 'best', focusUserId: string): Promise<HandShow | null> {
@@ -659,15 +663,25 @@ export class EveningService {
     const [h] = await db.select({ board: schema.hands.board, purged: schema.hands.purged, tableId: schema.hands.tableId, tournamentId: schema.hands.tournamentId }).from(schema.hands).where(eq(schema.hands.id, handId));
     if (!h || h.purged) return null;
     const ps = await db
-      .select({ userId: schema.handPlayers.userId, hole: schema.handPlayers.hole, won: schema.handPlayers.won, revealed: schema.handPlayers.revealed, nick: schema.users.nickname })
+      .select({ userId: schema.handPlayers.userId, hole: schema.handPlayers.hole, won: schema.handPlayers.won, revealed: schema.handPlayers.revealed, score: schema.handPlayers.handScore, seat: schema.handPlayers.seat, nick: schema.users.nickname })
       .from(schema.handPlayers)
       .innerJoin(schema.users, eq(schema.users.id, schema.handPlayers.userId))
-      .where(eq(schema.handPlayers.handId, handId));
+      .where(eq(schema.handPlayers.handId, handId))
+      .orderBy(asc(schema.handPlayers.seat));
     const board = h.board ?? [];
     const players: HandShowPlayer[] = [];
+    // Skóre držitele nejlepší kombinace (nižší je lepší): poražený soupeř došel na showdown se slabší kombinací.
+    const focusScore = ps.find((p) => p.userId === focusUserId)?.score ?? null;
     for (const p of ps) {
-      const role: HandShowPlayer['role'] | null = p.userId === focusUserId ? focus : focus === 'loser' && p.won > 0 ? 'winner' : null;
-      if (!role || !p.hole || !p.revealed) continue;
+      const beaten = focus === 'best' && p.userId !== focusUserId && focusScore !== null && p.score !== null && p.score > focusScore;
+      const role: HandShowPlayer['role'] | null = p.userId === focusUserId ? focus : focus === 'loser' && p.won > 0 ? 'winner' : beaten ? 'beaten' : null;
+      if (!role) continue;
+      if (role === 'beaten' && (!p.hole || !p.revealed)) {
+        // odhozené karty: jen jméno poraženého, nic o jeho kartách
+        players.push({ userId: p.userId, nickname: p.nick, hole: null, won: p.won, role, five: null, desc: null });
+        continue;
+      }
+      if (!p.hole || !p.revealed) continue;
       const five = board.length === 5 ? bestFive(p.hole as [Card, Card], board as Card[]).cards : null;
       const desc = five ? describeHand(five) : null;
       players.push({ userId: p.userId, nickname: p.nick, hole: p.hole, won: p.won, role, five: five ? (desc?.cards ?? five) : null, desc: desc ? { key: desc.key, params: desc.params } : null });
