@@ -462,8 +462,11 @@ describe('odměna na hlavu', { timeout: 90_000 }, () => {
     for (const p of [a, b]) await s.server.tournaments.liveRegister(org, id, p);
     expect(await code(s.server.headBounties.post(a, id, b, 50))).toBe('DISABLED');
     expect((await s.server.headBounties.list(id)).enabled).toBe(false);
+    // the table widget reads this flag: with bounties off it offers neither the widget nor the button
+    expect((await s.server.tournaments.view(id, a)).headBounty).toBe(false);
     const g = await setup(s);
     await s.server.headBounties.post(g.a, g.id, g.b, 20);
     expect((await s.server.headBounties.list(g.id)).enabled).toBe(true);
+    expect((await s.server.tournaments.view(g.id, g.a)).headBounty).toBe(true);
   });
 });

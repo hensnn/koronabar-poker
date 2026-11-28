@@ -1144,6 +1144,7 @@ export class TournamentManager {
       fees: feesOf(s, st),
       bounty: { type: String(s['tournament.bountyType']), mode: s['tournament.bountyMode'] === 'amount' ? 'amount' : 'percent', amount: Number(s['tournament.bountyAmount']), percent: Number(s['tournament.bountyPercent']), pkoCash: Number(s['tournament.pkoCashPercent']), payout: String(s['tournament.bountyPayout']), bank: this.deps.ledger.balance(accounts.bounty(id)) },
       deal: { enabled: !!s['tournament.dealEnabled'], open: live.dealOptions(userId).vote?.status === 'open', done: st.deal ? { method: st.deal.method, keep: st.deal.keep } : null, blocked: live.dealBlocker() },
+      headBounty: !!s['headBounty.enabled'] && !!s['tournament.headBounty'],
       schedule: row.sched ? { startAt: row.sched.startAt, opensAt: row.sched.opensAt, registrationOpen: this.registrationOpen(id), postponed: row.sched.postponed, seriesId: row.sched.seriesId, unregisterUntil: row.sched.startAt - Number(s['tournament.unregisterUntilMinutes']) * 60_000, autoPaused: row.sched.autoPaused, invited: row.sched.invited ?? null } : null,
       payouts: results ? results.filter((x) => x.payout > 0).map((x) => ({ place: x.place, amount: x.payout, name: x.name })) : live.payoutPreview(),
       payoutPreset: String(s['tournament.payoutPreset']),
@@ -1232,6 +1233,7 @@ export class TournamentManager {
       payoutPreset: String(s['tournament.payoutPreset']),
       bounty: { type: String(s['tournament.bountyType']), mode: s['tournament.bountyMode'] === 'amount' ? 'amount' : 'percent', amount: Number(s['tournament.bountyAmount']), percent: Number(s['tournament.bountyPercent']), pkoCash: Number(s['tournament.pkoCashPercent']), payout: String(s['tournament.bountyPayout']), bank: 0 },
       deal: { enabled: !!s['tournament.dealEnabled'], open: false, done: st?.deal ? { method: st.deal.method, keep: st.deal.keep } : null, blocked: 'STATE' },
+      headBounty: !!s['headBounty.enabled'] && !!s['tournament.headBounty'],
       schedule: null,
       tables: [],
       maxTables: 1,
@@ -1389,6 +1391,8 @@ export interface TournamentView {
   schedule: { startAt: number; opensAt: number; registrationOpen: boolean; postponed: number; seriesId: string | null; unregisterUntil: number; autoPaused: boolean; invited: string[] | null } | null;
   /** Dohoda: povolená, probíhá hlasování, uzavřená; proč ji nejde navrhnout. */
   deal: { enabled: boolean; open: boolean; done: { method: string; keep: number } | null; blocked: string | null };
+  /** Head bounties may be posted in this tournament (global switch and the tournament's own switch). */
+  headBounty: boolean;
   /** Bounty: typ, podíl z buy-inu, zůstatek na účtu bounty (hlavy hráčů a nevyplacené odměny). */
   bounty: { type: string; mode?: 'percent' | 'amount'; amount?: number; percent: number; pkoCash: number; payout: string; bank: number };
   standings: { userId: string; name: string; chips: number | null; seat: number | null; tableNo: number | null; place: number; status: string; payout: number | null; head: number | null; bounty: number; entries?: number; rebuys?: number; addon?: boolean; /** Konec času na rozhodnutí o rebuy (kdo právě rozhoduje), jinak null. */ decideUntil?: number | null; /** Odpočet stojí, protože je hráč odpojený. */ decideFrozen?: boolean }[];

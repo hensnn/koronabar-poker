@@ -5,7 +5,7 @@ import { useFeatures } from '../features';
 import { SoundStrip } from '../pages/sounds';
 import { useSession } from '../session';
 import { saveUserSetting, useSettings } from '../settings';
-import { type TournamentInfo, AddonOfferDialog, RebuyDecisionDialog, BountiesBody, InfoBody, useTournamentInfo } from './InfoCard';
+import { type TournamentInfo, AddonOfferDialog, RebuyDecisionDialog, BountiesBody, InfoBody, bountiesAllowed, useTournamentInfo } from './InfoCard';
 import { defaultLayout, parseLayout, WIDGET_IDS, type Layout, type WidgetId } from './layout';
 import { formatAmount } from './format';
 import { ClockWidget, mmss, WallClockRow } from './TablePanel';
@@ -177,7 +177,8 @@ export function TableWidgetsProvider({ view, tableId, inBb, chat, children }: { 
         </div>
       ),
     },
-    bounties: { title: t('table.info.rewards'), show: !!view && features.headBounty, body: view && <BountiesBody view={view} tour={tour} tournamentId={tournamentId} /> },
+    // Turnaj s vypnutými odměnami na hlavu widget nemá: nebylo by v něm co ukázat ani co vypsat.
+    bounties: { title: t('table.info.rewards'), show: !!view && features.headBounty && bountiesAllowed(tour), body: view && <BountiesBody view={view} tour={tour} tournamentId={tournamentId} /> },
   };
 
   const value = useMemo<Ctx>(

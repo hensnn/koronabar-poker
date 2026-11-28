@@ -373,6 +373,15 @@ function BountyForm({ data, meId, tournamentId, run }: { data: Data; meId: strin
   );
 }
 
+/**
+ * Co okno pro vypsání odměny ukáže: formulář, načítání, nebo sdělení, že odměny v tomto turnaji nejdou vypsat.
+ * Načítání platí jen do odpovědi serveru: vypnuté odměny nesmí vypadat jako nekonečné čekání.
+ */
+export function postBountyState(data: { headBounties: { enabled: boolean } } | null, failed: boolean): 'form' | 'off' | 'loading' | 'error' {
+  if (data) return data.headBounties.enabled ? 'form' : 'off';
+  return failed ? 'error' : 'loading';
+}
+
 /** Okno pro vypsání odměny na hlavu přímo od stolu (z widgetu Odměny); chyby se ukážou v okně a po úspěchu se zavře. */
 export function PostBountyDialog({ tournamentId, onClose }: { tournamentId: string; onClose: () => void }) {
   const { me } = useSession();
@@ -389,6 +398,7 @@ export function PostBountyDialog({ tournamentId, onClose }: { tournamentId: stri
       setError(errorText(e));
     }
   };
+  const state = postBountyState(data, !!error);
   return (
     <Modal title={t('bounty.post')} onClose={onClose}>
       <div className="flex flex-col gap-3">
@@ -398,7 +408,9 @@ export function PostBountyDialog({ tournamentId, onClose }: { tournamentId: stri
             {error}
           </p>
         )}
-        {data && data.headBounties.enabled ? <BountyForm data={data} meId={me?.user.id ?? ''} tournamentId={tournamentId} run={run} /> : !error && <p className="text-muted">{t('app.loading')}</p>}
+        {state === 'form' && data && <BountyForm data={data} meId={me?.user.id ?? ''} tournamentId={tournamentId} run={run} />}
+        {state === 'off' && <Notice kind="info">{t('bounty.offHere')}</Notice>}
+        {state === 'loading' && <p className="text-muted">{t('app.loading')}</p>}
         <div className="flex justify-end">
           <Button onClick={onClose}>{t('table.cancel')}</Button>
         </div>

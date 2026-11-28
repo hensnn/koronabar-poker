@@ -39,6 +39,8 @@ export interface TournamentInfo {
   reentry: { enabled: boolean };
   standings: { userId: string; name?: string; decideUntil?: number | null; decideFrozen?: boolean; place: number; chips: number | null; status: string; entries?: number; rebuys?: number; addon?: boolean; head?: number | null; bounty?: number }[];
   deal: { enabled: boolean; open: boolean; done: unknown | null };
+  /** Odměny na hlavu jsou v tomto turnaji povolené (obecný přepínač i přepínač turnaje); starší server údaj neposílá. */
+  headBounty?: boolean;
   /** Co smí přihlášený s turnajem dělat (správa = zakladatel, ředitel, správce). */
   can?: { manage: boolean };
 }
@@ -251,10 +253,16 @@ function usePosters(tournamentId: string | null | undefined, refreshKey: string)
 
 /**
  * Smí hráč od stolu vypsat odměnu na hlavu? V běžícím turnaji každý, kdo se ho účastnil: i ten, kdo už vypadl
- * (u stolu, kde hrál, tak nemusí kvůli odměně do okna turnaje). Divák bez účasti a skončený turnaj ne. Rozhoduje server.
+ * (u stolu, kde hrál, tak nemusí kvůli odměně do okna turnaje). Divák bez účasti, skončený turnaj a turnaj
+ * s vypnutými odměnami ne. Rozhoduje server.
  */
-export function canPostBounty(tour: Pick<TournamentInfo, 'status' | 'me'> | null | undefined): boolean {
-  return !!tour && tour.status === 'running' && tour.me.status !== null;
+export function canPostBounty(tour: Pick<TournamentInfo, 'status' | 'me' | 'headBounty'> | null | undefined): boolean {
+  return !!tour && tour.status === 'running' && tour.me.status !== null && bountiesAllowed(tour);
+}
+
+/** Smí se v turnaji vypisovat odměny na hlavu? Mimo turnaj (cash stůl) se widget řídí jen obecným přepínačem. */
+export function bountiesAllowed(tour: Pick<TournamentInfo, 'headBounty'> | null | undefined): boolean {
+  return tour?.headBounty !== false;
 }
 
 export function BountiesBody({ view, tour, tournamentId }: { view: TableView; tour?: TournamentInfo | null; tournamentId?: string | null }) {

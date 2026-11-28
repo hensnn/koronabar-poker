@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { TableView } from '@kb/game-core';
-import { canPostBounty, entryActions, positionText, postersByTarget, wantedList, type TournamentInfo } from './InfoCard';
+import { cs } from '@kb/shared';
+import { postBountyState } from '../pages/bets';
+import { bountiesAllowed, canPostBounty, entryActions, positionText, postersByTarget, wantedList, type TournamentInfo } from './InfoCard';
 
 
 const tour = (over: Partial<TournamentInfo> = {}): TournamentInfo => ({
@@ -77,6 +79,20 @@ describe('vypsání odměny na hlavu od stolu', () => {
     expect(canPostBounty(tour({ me: me(null) }))).toBe(false);
     expect(canPostBounty(tour({ me: me('out'), status: 'finished' }))).toBe(false);
     expect(canPostBounty(null)).toBe(false);
+  });
+  it('turnaj s vypnutými odměnami: tlačítko ani widget se nenabízí; starší server (bez údaje) a cash stůl se neomezují', () => {
+    expect(canPostBounty(tour({ me: me('playing'), headBounty: false }))).toBe(false);
+    expect(canPostBounty(tour({ me: me('playing'), headBounty: true }))).toBe(true);
+    expect(bountiesAllowed(tour({ headBounty: false }))).toBe(false);
+    expect(bountiesAllowed(tour())).toBe(true);
+    expect(bountiesAllowed(null)).toBe(true);
+  });
+  it('okno odměny: načítání jen do odpovědi serveru, vypnuté odměny mají vlastní sdělení', () => {
+    expect(postBountyState(null, false)).toBe('loading');
+    expect(postBountyState(null, true)).toBe('error');
+    expect(postBountyState({ headBounties: { enabled: true } }, false)).toBe('form');
+    expect(postBountyState({ headBounties: { enabled: false } }, false)).toBe('off');
+    expect(cs['bounty.offHere']).toBeTruthy();
   });
 });
 

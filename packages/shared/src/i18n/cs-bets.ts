@@ -64,6 +64,7 @@ export const csBets: Record<string, string> = {
   'bounty.title': 'Odměny na hlavu',
   'bounty.help': 'Vypiš ze svých peněz odměnu za vyřazení hráče. Vyplatí se tomu, kdo ho vyřadí. Víc odměn na jednu hlavu se sčítá.',
   'bounty.empty': 'Nikdo zatím žádnou odměnu nevypsal.',
+  'bounty.offHere': 'V tomto turnaji nejsou odměny na hlavu povolené. Zapínají se v nastavení turnaje přepínačem „Povolit odměny na hlavu“.',
   'bounty.target': 'Hledaný hráč',
   'bounty.pickTarget': 'Vyber hráče',
   'bounty.amount': 'Odměna',
