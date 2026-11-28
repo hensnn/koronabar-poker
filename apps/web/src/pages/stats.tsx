@@ -14,6 +14,7 @@ import { useLocation } from '../router';
 import { ProgressPage } from './progress';
 import { useFeatures } from '../features';
 import { BarChart, LineChart, MultiLineChart, type Pt, type Series } from './charts';
+import { StatsAssistant } from './stats-assistant';
 
 interface Season {
   id: string;
@@ -765,6 +766,7 @@ export function StatsPage() {
   const kind = kindOf(settings.values['ui.statsKind']);
   const setKind = (k: Kind) => void saveUserSetting('ui.statsKind', k, true).catch(() => undefined);
   const [seasons, setSeasons] = useState<Season[]>([]);
+  const [assist, setAssist] = useState(false);
   const manage = can(me, 'statistiky.sezony');
   const reload = useCallback(() => {
     get<{ seasons: Season[] }>('/api/stats/seasons')
@@ -787,7 +789,16 @@ export function StatsPage() {
   ];
   return (
     <main className="flex flex-col gap-3">
-      <h1 className="font-heading text-xl font-bold">{t('stats.title')}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="font-heading text-xl font-bold">{t('stats.title')}</h1>
+        {me && (
+          <Button title={t('statsAssist.openHint')} onClick={() => setAssist(true)}>
+            <span aria-hidden>🧮 </span>
+            {t('statsAssist.open')}
+          </Button>
+        )}
+      </div>
+      {assist && me && <StatsAssistant season={season} meId={me.user.id} onClose={() => setAssist(false)} />}
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
       {(tab === 'mine' || tab === 'board') && <SeasonSelect value={season} onChange={setSeason} seasons={seasons} />}
       {(tab === 'mine' || tab === 'players' || tab === 'board') && <KindSwitch value={kind} onChange={setKind} />}
