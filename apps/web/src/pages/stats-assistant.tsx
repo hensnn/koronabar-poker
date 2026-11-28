@@ -3,7 +3,7 @@ import { t } from '@kb/shared';
 import { errorText, get } from '../api';
 import { PlayerDotById } from '../player-color';
 import { Button, DataTable, Modal, Notice, Select, Spinner, Tabs, Td, TextInput } from '../ui';
-import { METRICS, catchUp, compareRows, dealTable, formatMetric, groupRow, parseNumbers, winsOf, type AssistRow, type CatchField } from './stats-assistant-calc';
+import { catchUp, compareRows, dealTable, formatMetric, groupRow, parseNumbers, winsOf, type AssistRow, type CatchField } from './stats-assistant-calc';
 
 /** Kolik hráčů jde porovnat vedle sebe (aby se tabulka vešla i na telefon). */
 const MAX_PICK = 4;
