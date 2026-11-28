@@ -15,19 +15,18 @@ export function tapHeld(now: number, since: number, guardMs: number): boolean {
 export type Plan = 'fold' | 'checkFold' | 'check' | 'call' | 'allIn';
 
 /**
- * Plán je vázaný na stůl a handu: u jiného stolu ani v další handě se neprovede. Plán zvolený mezi handami
- * (`handId` null) platí pro příští handu a při jejím rozdání se k ní připne. U „Call“ se pamatuje částka,
- * kterou hráč viděl: když mezitím někdo navýší, plán se zruší, aby hráč nedorovnal víc, než chtěl.
+ * Plán je vázaný na stůl, handu a kolo sázek (ulici), ve kterém ho hráč zvolil: u jiného stolu, v další handě ani po
+ * otočení další karty se neprovede. Hráč má nejdřív vidět novou kartu (nové karty) a rozhodnout se znovu; do další handy se
+ * nepřenáší nic. U „Call“ se navíc pamatuje částka, kterou hráč viděl: když mezitím někdo navýší, plán se zruší, aby hráč
+ * nedorovnal víc, než chtěl.
  */
 export interface PlanState {
   plan: Plan;
   tableId: string;
-  handId: string | null;
+  handId: string;
   callAmount: number;
-  /** Ulice, na které plán platí (u plánu pro rozehranou handu); „Call“ nikdy nepřechází na další ulici. */
-  street?: string | null;
-  /** Handa, během které byl zvolen plán „pro příští handu“ (null = mezi handami): platí jen pro handu hned po ní. */
-  fromHand?: string | null;
+  /** Kolo sázek (ulice), ve kterém plán vznikl; s koncem toho kola plán končí. */
+  street: string | null;
 }
 
 let state: PlanState | null = null;
@@ -58,7 +57,7 @@ export function currentCallAmount(view: TableView): number {
 }
 
 /**
- * Handa, ke které se plán váže: rozehraná handa, ve které hráč ještě může přijít na tah. Jinak jde o příští handu (null):
+ * Handa, ke které se plán váže: rozehraná handa, ve které hráč ještě může přijít na tah. Jinak null a plánovat není co:
  * mezi handami a při ukázání výsledku, po složení, po all-inu, a když už se jen dokládají karty (ostatní jsou all-in a není co dorovnat).
  */
 export function planTarget(view: TableView): string | null {
@@ -73,12 +72,12 @@ export function planTarget(view: TableView): string | null {
 /**
  * Které plánované tahy má smysl nabídnout: jen ty, které půjdou provést.
  * - V rozehrané handě: „Check“ a „Check / Fold“ jen dokud není co dorovnat; „Call“ jen když je co dorovnat (bez sázky je to totéž co Check).
- * - Pro příští handu: „Call“ se nenabízí, částku ještě nikdo nezná (plán by se při rozdání hned zrušil).
+ * - Když hráč v rozehrané handě na tah už nepřijde (mezi handami, po složení, po all-inu): nic. Plán do další handy nepřechází.
  * - „All-in“ ve hře s pevným limitem jen tehdy, když dorovnání znamená vsadit všechno (jinak tam all-in nejde).
  */
 export function offeredPlans(view: TableView): Plan[] {
   const fixed = view.info.bettingLimit === 'fixedLimit';
-  if (planTarget(view) === null) return fixed ? ['fold', 'checkFold', 'check'] : ['fold', 'checkFold', 'check', 'allIn'];
+  if (planTarget(view) === null) return [];
   const toCall = currentCallAmount(view);
   const out: Plan[] = toCall === 0 ? ['fold', 'checkFold', 'check'] : ['fold', 'call'];
   if (!fixed || (toCall > 0 && toCall >= (mySeat(view)?.stack ?? 0))) out.push('allIn');
@@ -90,9 +89,15 @@ export function planCallAmount(view: TableView): number {
   return Math.min(currentCallAmount(view), mySeat(view)?.stack ?? 0);
 }
 
-export function setPlan(next: Plan | null, ctx: { tableId: string; handId: string | null; callAmount?: number; street?: string | null; fromHand?: string | null }): void {
-  state = next ? { plan: next, tableId: ctx.tableId, handId: ctx.handId, callAmount: ctx.callAmount ?? 0, street: ctx.street ?? null, fromHand: ctx.fromHand ?? null } : null;
+/** Zvolí plán (`next` null = zruší). Bez rozehrané handy, ve které hráč ještě přijde na tah (`handId` null), plán nevznikne. */
+export function setPlan(next: Plan | null, ctx: { tableId: string; handId: string | null; callAmount?: number; street?: string | null }): void {
+  state = next && ctx.handId !== null ? { plan: next, tableId: ctx.tableId, handId: ctx.handId, callAmount: ctx.callAmount ?? 0, street: ctx.street ?? null } : null;
   notify();
+}
+
+/** Právě zvolený plán (pro testy a ladění). */
+export function currentPlan(): PlanState | null {
+  return state;
 }
 
 /** Plán zvolený pro tento stůl (u jiného stolu null). */
@@ -127,23 +132,16 @@ export function resolvePlan(p: Plan, legal: LegalActions): PlayerAction | null {
 }
 
 /**
- * Co s plánem při novém stavu stolu: `keep` (čekat dál), `bind` (plán z přestávky připnout k právě rozdané handě),
- * `drop` (jiný stůl, jiná handa, navýšení nad plánovaný call, sázka proti plánovanému checku, nebo hráč už na tah nepřijde), nebo akce k odeslání.
+ * Co s plánem při novém stavu stolu: `keep` (čekat dál), `drop` (jiný stůl, jiná handa, další kolo sázek, navýšení nad
+ * plánovaný call, sázka proti plánovanému checku, nebo hráč už na tah nepřijde), nebo akce k odeslání.
  */
-export function stepPlan(s: PlanState, view: TableView, tableId: string): { kind: 'keep' } | { kind: 'bind'; handId: string } | { kind: 'drop' } | { kind: 'act'; action: PlayerAction | null } {
+export function stepPlan(s: PlanState, view: TableView, tableId: string): { kind: 'keep' } | { kind: 'drop' } | { kind: 'act'; action: PlayerAction | null } {
   if (s.tableId !== tableId) return { kind: 'drop' };
-  if (s.handId === null) {
-    const target = planTarget(view);
-    if (target !== null) return { kind: 'bind', handId: target };
-    // Plán „pro příští handu“ platí jen pro handu hned po té, ve které vznikl. Když se rozdá další handa a já v ní nehraju
-    // (sit out, bez žetonů), plán končí; jinak by o mnoho hand později nečekaně složil nebo šel all-in.
-    const otherHandRunning = view.handId !== null && view.winners === null && view.handId !== (s.fromHand ?? null);
-    return otherHandRunning ? { kind: 'drop' } : { kind: 'keep' };
-  }
+  // Konec handy: v další handě se z plánu neprovede nic.
   if (view.handId !== s.handId) return { kind: 'drop' };
-  // „Call“ platí jen pro sázku na ulici, kde ho hráč zvolil: na další ulici by dorovnal sázku, kterou nikdy neviděl.
-  if (s.plan === 'call' && s.street && view.street !== s.street) return { kind: 'drop' };
-  // V téhle handě už hráč na tah nepřijde (složil mu čas, je all-in, dokládají se karty): plán se neprovede a nesmí vypadat jako plán na příští handu.
+  // Konec kola sázek: s novou kartou na stole se plán ruší (i když jsem hned na tahu), ať se rozhoduju až podle ní.
+  if ((view.street ?? null) !== s.street) return { kind: 'drop' };
+  // V téhle handě už hráč na tah nepřijde (složil mu čas, je all-in, dokládají se karty, handa skončila): plán se neprovede.
   if (!view.legal && planTarget(view) === null) return { kind: 'drop' };
   // Navýšení nad plánovaný call plán zruší hned (ne až na tahu), aby tlačítko neukazovalo částku, která už neplatí.
   const toCall = currentCallAmount(view);
@@ -155,17 +153,13 @@ export function stepPlan(s: PlanState, view: TableView, tableId: string): { kind
   return { kind: 'act', action: resolvePlan(s.plan, view.legal) };
 }
 
-/** Provede plán, jakmile přijde tah; s jinou handou nebo jiným stolem se plán ruší. */
+/** Provede plán, jakmile přijde tah; s dalším kolem sázek, jinou handou nebo jiným stolem se plán ruší. */
 export function usePlanExecutor(view: TableView | undefined, tableId: string): void {
   const s = usePlan();
   useEffect(() => {
     if (!view || !s) return;
     const step = stepPlan(s, view, tableId);
     if (step.kind === 'keep') return;
-    if (step.kind === 'bind') {
-      setPlan(s.plan, { tableId, handId: step.handId, callAmount: s.callAmount, street: view.street });
-      return;
-    }
     setPlan(null, { tableId, handId: null });
     if (step.kind === 'act' && step.action) void table.act(tableId, step.action, view.handId);
   }, [view, s, tableId]);

@@ -30,6 +30,7 @@ function play(seed: number, over: Record<string, number | boolean | string> = {}
   let plan = null as PlanState | null;
   let checks = 0;
   let folds = 0;
+  let dropsOnTurn = 0;
   const problems: string[] = [];
   for (let step = 0; step < 1500; step++) {
     clock.advance(60);
@@ -39,12 +40,16 @@ function play(seed: number, over: Record<string, number | boolean | string> = {}
       const acting = publicView.seats.find((s) => s.seat === publicView.actingSeat)!;
       if (acting.playerId === ME) {
         // Prohlížeč: pohled dorazí, plán se vyhodnotí a případně se pošle akce.
-        if (!plan) plan = { plan: 'checkFold', tableId: 't', handId: v.handId, callAmount: 0 };
+        if (!plan) plan = { plan: 'checkFold', tableId: 't', handId: v.handId!, callAmount: 0, street: v.street };
+        const chosenOn = plan.street;
         const stepRes = stepPlan(plan, v, 't');
-        if (stepRes.kind === 'bind') plan = { ...plan, handId: stepRes.handId };
-        if (stepRes.kind === 'drop') plan = null;
+        if (stepRes.kind === 'drop') {
+          plan = null;
+          dropsOnTurn++;
+        }
         if (stepRes.kind === 'act') {
           plan = null;
+          if (chosenOn !== v.street) problems.push(`seed ${seed}: plán z kola ${chosenOn} se provedl v kole ${v.street}`);
           const legal = v.legal!;
           const action = stepRes.action as PlayerAction;
           if (action.type === 'check') checks++;
@@ -60,18 +65,20 @@ function play(seed: number, over: Record<string, number | boolean | string> = {}
           actor.act(ME, randomLegalAction(v.legal!, rnd));
           continue;
         }
-        // plán se zrušil (jiná handa): hráč hraje sám
+        // plán se zrušil (jiná handa nebo další kolo sázek): hráč hraje sám
         actor.act(ME, randomLegalAction(v.legal!, rnd));
         continue;
       }
+      // Čekám na soupeře: plán se zvolí dopředu (jako klik na tlačítko), vázaný na právě rozehranou handu a kolo sázek.
+      // Nezvolí se znovu, dokud se neprovede nebo nezruší: když soupeřova akce kolo sázek uzavře, čeká plán z minulého kola
+      // až do mého tahu v dalším kole a tam se musí zrušit.
+      const target = planTarget(v);
+      if (!plan && target !== null) plan = { plan: 'checkFold', tableId: 't', handId: target, callAmount: 0, street: v.street };
       const legal = actor.viewFor(acting.playerId).legal;
       if (legal) actor.act(acting.playerId, randomLegalAction(legal, rnd));
     }
-    // mimo můj tah se plán zvolí dopředu (jako klik na tlačítko), vázaný na právě rozehranou handu
-    if (!plan) plan = { plan: 'checkFold', tableId: 't', handId: planTarget(v), callAmount: 0 };
-    else if (plan.handId === null && planTarget(v) !== null) plan = { ...plan, handId: planTarget(v) };
   }
-  return { checks, folds, problems };
+  return { checks, folds, problems, dropsOnTurn };
 }
 
 describe('plán Check / Fold na skutečných hrách', () => {
@@ -83,17 +90,21 @@ describe('plán Check / Fold na skutečných hrách', () => {
     it(`${name}: skládá jen tehdy, když je co doplácet, jinak checkuje`, () => {
       let checks = 0;
       let folds = 0;
+      let dropsOnTurn = 0;
       const problems: string[] = [];
       for (let seed = 1; seed <= 10; seed++) {
         const r = play(seed, over);
         checks += r.checks;
         folds += r.folds;
+        dropsOnTurn += r.dropsOnTurn;
         problems.push(...r.problems);
       }
       expect(problems.slice(0, 5)).toEqual([]);
       // oba případy se opravdu vyskytly, takže test něco dokazuje
       expect(checks).toBeGreaterThan(10);
       expect(folds).toBeGreaterThan(10);
+      // i plán zvolený v minulém kole sázek (nebo minulé handě) opravdu přišel na řadu a zrušil se, místo aby se provedl
+      expect(dropsOnTurn).toBeGreaterThan(10);
     });
   }
 });
@@ -130,7 +141,7 @@ function playOffers(seed: number, over: Record<string, number | boolean | string
     const where = `seed ${seed}, handa ${v.handNumber}, ${v.street}`;
     if (v.legal) {
       turns++;
-      if (planTarget(v) !== v.handId) problems.push(`${where}: jsem na tahu, ale plán by se vázal na příští handu`);
+      if (planTarget(v) !== v.handId) problems.push(`${where}: jsem na tahu, ale plánovat by nešlo`);
       if (v.handId && noMoreTurn.has(v.handId)) problems.push(`${where}: na tahu v handě, kde už tah neměl přijít`);
       for (const p of offered) if (resolvePlan(p, v.legal) === null) problems.push(`${where}: nabízený tah ${p} nejde provést`);
       if (offered.includes('check') !== v.legal.canCheck) problems.push(`${where}: Check nabízen=${offered.includes('check')}, dovolen=${v.legal.canCheck}`);
@@ -140,7 +151,7 @@ function playOffers(seed: number, over: Record<string, number | boolean | string
       if (planTarget(v) === null) {
         noMoreTurn.add(v.handId);
         nextHandOffers++;
-        if (offered.includes('call')) problems.push(`${where}: Call nabízen pro příští handu`);
+        if (offered.length > 0) problems.push(`${where}: plánované tahy nabízeny, i když už na tah nepřijdu (${offered.join(', ')})`);
       } else waits++;
     }
     const publicView = actor.viewFor(null) as TableView;

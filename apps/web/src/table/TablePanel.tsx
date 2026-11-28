@@ -220,7 +220,7 @@ export function WallClockRow() {
 export function PlanBar({ view, tableId, inBb, onStraddle }: { view: TableView; tableId: string; inBb: boolean; /** Přepnutí dobrovolného straddle (jen u stolu s dobrovolným straddle). */ onStraddle?: (want: boolean) => void }) {
   const plan = planFor(usePlan(), tableId);
   const values = useSettings().values;
-  // Mezi handami (i při ukázání výsledku) se plán týká až příští handy; hráč to má vidět.
+  // Plánovat jde jen v rozehrané handě, ve které ještě přijdu na tah (jinak null): do další handy se plán nepřenáší.
   const target = planTarget(view);
   const callNow = target === null ? 0 : planCallAmount(view);
   const on = (p: Plan) => values[PLAN_OPTIONS.find((o) => o.plan === p)!.setting] !== false;
@@ -237,7 +237,7 @@ export function PlanBar({ view, tableId, inBb, onStraddle }: { view: TableView; 
           key={p}
           className={`tk-act tk-plan-btn px-1 ${tone} h-13 min-w-0 flex-1 text-xs font-semibold leading-tight ${plan === p ? 'ring-2 ring-text ring-offset-2 ring-offset-surface' : 'opacity-50'} ${offered.includes(p) || plan === p ? '' : 'invisible'}`}
           aria-pressed={plan === p}
-          onClick={() => setPlan(plan === p ? null : p, { tableId, handId: target, callAmount: currentCallAmount(view), street: target === null ? null : view.street, fromHand: target === null ? view.handId : null })}
+          onClick={() => setPlan(plan === p ? null : p, { tableId, handId: target, callAmount: currentCallAmount(view), street: view.street })}
         >
           {t(`table.plan.${p}`)}
           {/* Call ukazuje, kolik se teď dorovná (stejně jako akční tlačítko); po navýšení se plán zruší */}
@@ -247,18 +247,11 @@ export function PlanBar({ view, tableId, inBb, onStraddle }: { view: TableView; 
     </div>
   );
   return (
-    <div className="tk-planbar grid w-full grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label={t('table.widget.plan')} title={target === null ? `${t('table.plan.help')} ${t('table.plan.nextHand')}.` : t('table.plan.help')}>
+    <div className="tk-planbar grid w-full grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label={t('table.widget.plan')} title={t('table.plan.help')}>
       {cell([{ plan: 'fold', tone: 'tk-act-fold' }, { plan: 'checkFold', tone: 'tk-act-fold' }])}
       {cell([{ plan: 'check', tone: 'tk-act-check' }, { plan: 'call', tone: 'tk-act-call' }])}
       {/* místo tlačítka Bet/Raise: plán na zvýšení nelze, ale pozice zůstává; dobrovolný straddle je tady */}
       <div className="flex min-w-0 flex-col items-center justify-center gap-0.5">
-        {/* Poznámka „platí pro příští handu“ leží v jinak prázdném místě po tlačítku Bet/Raise: nezabere vlastní řádek, takže se
-            tlačítka plánovaných tahů při jejím zobrazení ani zmizení nepohnou (jinak hrozí klepnutí na jiný tah). */}
-        {plan && target === null && (
-          <p role="status" className="kd-plan-note text-center text-xs text-muted">
-            {t('table.plan.nextHand')}
-          </p>
-        )}
         {view.info.straddle === 'optional' && onStraddle && (
           <label className="flex items-center gap-1 text-xs" title={t('table.straddleTip')}>
             <input type="checkbox" role="switch" aria-label={t('table.straddle')} checked={view.myStraddle} onChange={(e) => onStraddle(e.target.checked)} />
