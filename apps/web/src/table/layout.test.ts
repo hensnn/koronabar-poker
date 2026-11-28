@@ -90,7 +90,31 @@ describe('vypnutí levého nebo pravého panelu', () => {
 });
 
 // ---- rozmístění sedadel: počítač se nesmí změnit, plný stůl na telefonu má volný střední pás ----
-import { DENSE_SEATS, DENSE_SPREAD, seatPosition, seatSpread } from './format';
+import { DENSE_SEATS, DENSE_SPREAD, SEAT_LAYER_BETS, SEAT_LAYER_RAISED, seatLayers, seatPosition, seatSpread } from './format';
+
+describe('vrstvy sedadel na telefonu (sázka vždy nad kartami souseda)', () => {
+  it('sedadlo výš na stole leží vždy nad sedadlem pod ním, stejná výška má stejnou vrstvu', () => {
+    for (let count = 2; count <= 10; count++)
+      for (const spread of [1, DENSE_SPREAD])
+        for (let viewer = 0; viewer < count; viewer++) {
+          const z = seatLayers(count, viewer, spread);
+          const top = (s: number) => Math.round(seatPosition(s, viewer, count, spread).top * 10);
+          for (let a = 0; a < count; a++)
+            for (let b = 0; b < count; b++) {
+              if (top(a) < top(b)) expect(z[a]!, `${count} míst, ${a} nad ${b}`).toBeGreaterThan(z[b]!);
+              if (top(a) === top(b)) expect(z[a]).toBe(z[b]);
+            }
+        }
+  });
+  it('moje místo (dole) je nejníž a žádná vrstva sedadla nedosáhne na vrstvu sázek ani zvednutého sedadla', () => {
+    for (let count = 2; count <= 10; count++) {
+      const z = seatLayers(count, 3 % count, 1);
+      expect(z[3 % count]).toBe(1);
+      expect(Math.max(...z)).toBeLessThan(SEAT_LAYER_BETS);
+    }
+    expect(SEAT_LAYER_BETS).toBeLessThan(SEAT_LAYER_RAISED);
+  });
+});
 
 describe('rozmístění sedadel', () => {
   it('na počítači (a všude s rozprostřením 1) je to stejný ovál jako dřív', () => {

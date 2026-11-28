@@ -3,6 +3,8 @@
  * Spuštění (server musí běžet):
  *   pnpm --filter @kb/server exec tsx scripts/dev-bot.ts [přezdívka] [místo] [stůl nebo id turnaje (t-…)] [url]
  * Správce se bere z ADMIN_NICKNAME a ADMIN_PASSWORD (výchozí jako v .claude/launch.json).
+ * BOT_STYLE=klidny: bot nechodí all-in a zvyšuje jen o minimum (hra vydrží dlouho, hodí se na zkoušení vzhledu);
+ * u cash stolu si navíc po prohře dokoupí žetony.
  */
 import { io } from 'socket.io-client';
 import { randomLegalAction } from '@kb/game-core';
@@ -44,6 +46,16 @@ let userId = '';
 let joined = false;
 const emit = (ev: string, data: unknown) => new Promise<any>((r) => socket.emit(ev, data, r));
 
+const calm = process.env.BOT_STYLE === 'klidny';
+let toppedAt = 0;
+/** Calm play: mostly check or call, sometimes fold, now and then the smallest raise; never all-in by choice. */
+function calmAction(legal: NonNullable<TableView['legal']>): ReturnType<typeof randomLegalAction> {
+  const r = Math.random();
+  if (r < 0.15 && !legal.canCheck) return { type: 'fold' };
+  if (r < 0.3 && (legal.canBet || legal.canRaise) && legal.minRaiseTo < legal.maxRaiseTo) return { type: legal.canBet ? 'bet' : 'raise', amount: legal.minRaiseTo };
+  return legal.canCheck ? { type: 'check' } : { type: 'call' };
+}
+
 socket.on('hello', async (m: { userId: string }) => {
   userId = m.userId;
   await emit('table:subscribe', { tableId });
@@ -59,8 +71,12 @@ socket.on('table:view', async (m: { view: TableView }) => {
   }
   const me = v.seats.find((s) => s.playerId === userId);
   if (me && me.status === 'sittingOut') await emit('table:sitIn', { tableId });
+  if (calm && !isTournament && me && me.stack === 0 && !me.hasCards && Date.now() - toppedAt > 5000) {
+    toppedAt = Date.now();
+    await emit('table:topUp', { tableId, amount: Math.ceil((v.info.minBuyIn / v.info.chipsPerCurrencyUnit) * 2) });
+  }
   if (v.legal && v.viewerSeat === v.actingSeat) {
-    const action = randomLegalAction(v.legal, Math.random);
+    const action = calm ? calmAction(v.legal) : randomLegalAction(v.legal, Math.random);
     setTimeout(() => void emit('table:act', { tableId, action }), 800 + Math.random() * 1500);
   }
 });

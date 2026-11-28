@@ -3,6 +3,15 @@ import type { LegalActions, PlayerAction, TableView } from '@kb/game-core';
 import { table } from '../net';
 
 /** Plánovaný tah: hráč si ho zvolí dopředu, provede se sám, až bude na tahu (pokud je ještě platný). */
+/**
+ * Pojistka proti překliknutí: akční tlačítka se objeví přesně tam, kde byly plánované tahy, takže klepnutí mířené na
+ * plánovaný tah by ve chvíli, kdy hráč přijde na tah, provedlo rovnou akci. Po tuto dobu od začátku tahu proto akční
+ * tlačítka na klepnutí nereagují (`guardMs` 0 = bez pojistky; `since` 0 = lišta se nepřepnula, např. po načtení stránky).
+ */
+export function tapHeld(now: number, since: number, guardMs: number): boolean {
+  return guardMs > 0 && since > 0 && now - since < guardMs;
+}
+
 export type Plan = 'fold' | 'checkFold' | 'check' | 'call' | 'allIn';
 
 /**

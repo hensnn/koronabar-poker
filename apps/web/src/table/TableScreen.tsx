@@ -17,7 +17,7 @@ import { ackErrorText, get } from '../api';
 import { useSession } from '../session';
 import { ActionBar } from './ActionBar';
 import { CardView } from './CardView';
-import { formatAmount, seatPosition, seatSpread, tableMoney } from './format';
+import { formatAmount, SEAT_LAYER_RAISED, seatLayers, seatPosition, seatSpread, tableMoney } from './format';
 import { Panel } from './Panel';
 import { Resizable } from './resizable';
 import { useTableWidgets } from './widgets';
@@ -315,6 +315,15 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
   const seatNumbers = Array.from({ length: info.seatCount }, (_, i) => i);
   // Plný stůl na telefonu: sedadla se odsunou od středního pásu, kde leží karty a bank (na počítači čistý ovál jako dřív).
   const spread = seatSpread(compactSeats, info.seatCount);
+  // Telefon: sedadla výš na stole leží nad sedadly pod nimi, takže sázka u sedadla vždy překryje karty souseda (ne naopak).
+  const layers = mobile ? seatLayers(info.seatCount, rotate ? (view.viewerSeat ?? mine?.seat ?? 0) : 0, spread) : null;
+  // Sedadlo s bublinou nebo štítkem leží nad sousedy i nad sázkami. V úsporném telefonním zobrazení je akce a zvuk
+  // jen štítek v řádku sedadla, takže se kvůli nim nezvedá (zvednuté sedadlo by kartami zakrylo sázku souseda).
+  const seatZ = (no: number, s: SeatView | undefined): number | undefined => {
+    const raised = !!s && (((!!actionBubbles[no] || !!soundBubbles[s.playerId]) && !compactSeats) || !!s.reveal || !!s.exposed);
+    if (!layers) return raised ? 5 : undefined;
+    return raised ? SEAT_LAYER_RAISED : layers[no];
+  };
   // Otočení stolu: moje místo dole uprostřed (výchozí), jinak pevné pozice podle čísel sedadel.
   const viewerSeat = rotate ? (view.viewerSeat ?? mine?.seat ?? 0) : 0;
   const odds = view.odds;
@@ -464,7 +473,7 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
                     : undefined
                 }
                 // Karta hráče se otevírá jen ze jmenovky (najetí myší, klepnutí), ne z karet ani ze žetonů; z klávesnice při zaměření sedadla.
-                onFocus={seat ? (e) => e.target === e.currentTarget && e.currentTarget.matches(':focus-visible') && setHoverSeat(n) : undefined} onBlur={seat ? () => setHoverSeat((h) => (h === n ? null : h)) : undefined} style={{ left: `${pos.left}%`, top: `${pos.top}%`, zIndex: seat && (actionBubbles[n] || soundBubbles[seat.playerId] || seat.reveal || seat.exposed) ? 5 : undefined }}>
+                onFocus={seat ? (e) => e.target === e.currentTarget && e.currentTarget.matches(':focus-visible') && setHoverSeat(n) : undefined} onBlur={seat ? () => setHoverSeat((h) => (h === n ? null : h)) : undefined} style={{ left: `${pos.left}%`, top: `${pos.top}%`, zIndex: seatZ(n, seat) }}>
                 {seat ? (
                   <Seat seat={seat} view={view} chipLeader={seat.playerId === leaderId} bountyHunter={seat.playerId === hunterId} mine={seat.playerId === userId} offset={clockOffset} inBb={inBb} oddsPct={mainOdds?.entries.find((e) => e.seat === seat.seat)} sound={soundBubbles[seat.playerId]} action={actionBubbles[seat.seat]} deal={deal} dealFrom={view.buttonSeat !== null ? seatPosition(view.buttonSeat, viewerSeat, info.seatCount, spread) : undefined} dealTo={pos} bubbleSide={pos.top > 62 ? (pos.left < 50 ? 'left' : 'right') : undefined} compact={compactSeats} edge={pos.left < SEAT_EDGE ? 'left' : pos.left > 100 - SEAT_EDGE ? 'right' : undefined} onNameHover={(on) => setHoverSeat((h) => (on ? n : h === n ? null : h))} onNameClick={() => setPinnedSeat((p) => (p === n ? null : n))} onShowCard={seat.playerId === userId && showBar ? (i) => void run(table.show(tableId, i)) : undefined} />
                 ) : info.tournament ? null : (

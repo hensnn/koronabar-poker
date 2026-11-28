@@ -56,6 +56,20 @@ export function seatPosition(seat: number, viewerSeat: number | null, count: num
   return { left: 50 + 44 * Math.cos(angle), top: 50 + 40 * y };
 }
 
+/**
+ * Telefon: pořadí vrstev sedadel. Sázka (a právě provedená akce) se v úsporném zobrazení kreslí na spodním okraji sedadla,
+ * karty na horním; sedadlo položené na stole výš proto musí ležet nad sedadlem pod ním, jinak karty spodního sedadla
+ * zakryjí sázku horního. Vrací vrstvu (1 = nejníž) pro každé místo; sedadla ve stejné výšce mají stejnou vrstvu.
+ */
+export function seatLayers(count: number, viewerSeat: number | null, spread = 1): number[] {
+  const tops = Array.from({ length: count }, (_, seat) => Math.round(seatPosition(seat, viewerSeat, count, spread).top * 10));
+  const rows = [...new Set(tops)].sort((a, b) => b - a);
+  return tops.map((top) => rows.indexOf(top) + 1);
+}
+/** Vrstva sázek na stole a sedadla s bublinou na telefonu: nad všemi vrstvami sedadel (těch je nejvýš tolik, kolik je míst). */
+export const SEAT_LAYER_BETS = 11;
+export const SEAT_LAYER_RAISED = 13;
+
 /** Od kolika sedadel a s jakým rozprostřením se na telefonu (úsporné zobrazení) sedadla odsouvají od středního pásu stolu. */
 export const DENSE_SEATS = 7;
 export const DENSE_SPREAD = 0.7;

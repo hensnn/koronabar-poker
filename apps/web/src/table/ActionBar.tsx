@@ -6,6 +6,7 @@ import { amountInRange, clampAmount } from './amount';
 import { useSettings } from '../settings';
 import { NumInput, topModal } from '../ui';
 import { PlanBar } from './TablePanel';
+import { tapHeld } from './plan';
 
 interface Props {
   view: TableView;
@@ -54,6 +55,17 @@ export function ActionBar({ view, tableId, legal, inBb, quickPost, quickPre, bus
   // Klávesové zkratky (osobní nastavení): nereagují při psaní do polí a bez modifikátorů; šipky mění výšku sázky.
   const uiSettings = useSettings().values;
   const hotkeys = uiSettings['ui.hotkeysEnabled'] !== false;
+  // Pojistka proti překliknutí z plánovaného tahu na akci (viz tapHeld): čas, kdy se lišta přepnula na můj tah.
+  const tapGuardMs = Number(uiSettings['ui.planTapGuardMs'] ?? 0);
+  const hadLegal = useRef(!!legal);
+  const turnSince = useRef(0);
+  if (hadLegal.current !== !!legal) {
+    hadLegal.current = !!legal;
+    turnSince.current = legal ? Date.now() : 0;
+  }
+  const tap = (action: PlayerAction) => {
+    if (!tapHeld(Date.now(), turnSince.current, tapGuardMs)) onAct(action);
+  };
   const keyOf = (k: string) => String(uiSettings[k] ?? '').trim().toLowerCase().slice(0, 1);
   const keys = { fold: keyOf('ui.hotkeyFold'), call: keyOf('ui.hotkeyCall'), bet: keyOf('ui.hotkeyBet'), raise: keyOf('ui.hotkeyRaise'), allIn: keyOf('ui.hotkeyAllIn') };
   // Výška sázky se mění po malém blindu (šipky nahoru/dolů, kolečko); šipky doleva/doprava ladí jemně po nejmenší jednotce.
@@ -108,7 +120,7 @@ export function ActionBar({ view, tableId, legal, inBb, quickPost, quickPre, bus
   }, [sliderOn, stepBig, clamp]);
 
   return (
-    <div className="tk-actionbar flex flex-col gap-2 rounded-lg border border-line bg-surface p-3" data-turn={legal ? 'mine' : 'wait'} role="group" aria-label={t('table.actions')} aria-busy={busy || undefined} title={hotkeys ? t('table.hotkeysHint', { fold: keys.fold.toUpperCase(), call: keys.call.toUpperCase(), bet: keys.bet.toUpperCase(), raise: keys.raise.toUpperCase(), allIn: keys.allIn.toUpperCase() }) : undefined}>
+    <div className="tk-actionbar flex flex-col gap-2 rounded-lg border border-line bg-surface p-3" data-turn={legal ? 'mine' : 'wait'} data-wait-hint={t('table.plan.caption')} role="group" aria-label={t('table.actions')} aria-busy={busy || undefined} title={hotkeys ? t('table.hotkeysHint', { fold: keys.fold.toUpperCase(), call: keys.call.toUpperCase(), bet: keys.bet.toUpperCase(), raise: keys.raise.toUpperCase(), allIn: keys.allIn.toUpperCase() }) : undefined}>
       <div ref={sliderRow} className={`tk-slider-row flex flex-wrap items-center gap-2 ${sliderOn ? '' : 'opacity-40'}`} title={sliderOn ? t('table.wheelHint') : undefined}>
         {quick.map((q, i) => (
           // Dvě rychlé sázky mohou mít stejný popisek (nastavení hráče): klíč nese i pořadí.
@@ -121,22 +133,22 @@ export function ActionBar({ view, tableId, legal, inBb, quickPost, quickPre, bus
       </div>
       {legal ? (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <button className={`${base} tk-act-fold`} disabled={busy || !legal.canFold} onClick={() => onAct({ type: 'fold' })}>
+          <button className={`${base} tk-act-fold`} disabled={busy || !legal.canFold} onClick={() => tap({ type: 'fold' })}>
             {t('table.fold')}
           </button>
           {legal.canCheck ? (
-            <button className={`${base} tk-act-check`} disabled={busy} onClick={() => onAct({ type: 'check' })}>
+            <button className={`${base} tk-act-check`} disabled={busy} onClick={() => tap({ type: 'check' })}>
               {t('table.check')}
             </button>
           ) : (
-            <button className={`${base} tk-act-call`} disabled={busy || legal.callAmount <= 0} onClick={() => onAct({ type: 'call' })}>
+            <button className={`${base} tk-act-call`} disabled={busy || legal.callAmount <= 0} onClick={() => tap({ type: 'call' })}>
               {t('table.call')} {legal.callAmount > 0 ? formatAmount(legal.callAmount, info, inBb) : ''}
             </button>
           )}
-          <button className={`${base} tk-act-raise`} disabled={busy || !aggress || !amountOk} onClick={() => onAct({ type: legal.canBet ? 'bet' : 'raise', amount: clamp(amount) })}>
+          <button className={`${base} tk-act-raise`} disabled={busy || !aggress || !amountOk} onClick={() => tap({ type: legal.canBet ? 'bet' : 'raise', amount: clamp(amount) })}>
             {legal.canBet || !legal.canRaise ? t('table.bet') : t('table.raise')} {aggress ? formatAmount(clamp(amount), info, inBb) : ''}
           </button>
-          <button className={`${base} tk-act-allin`} disabled={busy || !allInOk} onClick={() => onAct({ type: 'allIn' })}>
+          <button className={`${base} tk-act-allin`} disabled={busy || !allInOk} onClick={() => tap({ type: 'allIn' })}>
             {t('table.allIn')}
           </button>
         </div>

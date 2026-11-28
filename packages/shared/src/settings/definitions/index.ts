@@ -816,6 +816,9 @@ const ui: SettingDef[] = [
   // Offers that pop up by themselves at the table (rebuy, add-on, run it twice, showing cards): how long after they appear
   // Enter, Space and Escape are held back, so a key meant for something else does not answer them.
   int('ui.hotkeyOfferDelayMs', { category: 'ui', mutability: A, scopes: USER, unit: 'ms' }, 600, 0, 3000, 100),
+  // How long after my turn starts the action buttons ignore taps: they appear exactly where the planned moves were,
+  // so a tap aimed at a planned move must not turn into an immediate action.
+  int('ui.planTapGuardMs', { category: 'ui', mutability: A, scopes: USER, unit: 'ms' }, 400, 0, 2000, 50),
   text('ui.hotkeyFold', { category: 'ui', mutability: A, scopes: USER, dependsOn: { key: 'ui.hotkeysEnabled', truthy: true } }, 'f', 1),
   text('ui.hotkeyCall', { category: 'ui', mutability: A, scopes: USER, dependsOn: { key: 'ui.hotkeysEnabled', truthy: true } }, 'c', 1),
   text('ui.hotkeyBet', { category: 'ui', mutability: A, scopes: USER, dependsOn: { key: 'ui.hotkeysEnabled', truthy: true } }, 'b', 1),

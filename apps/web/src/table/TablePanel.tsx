@@ -183,15 +183,17 @@ export function PlanBar({ view, tableId, inBb, onStraddle }: { view: TableView; 
   );
   return (
     <div className="tk-planbar grid w-full grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label={t('table.widget.plan')} title={target === null ? `${t('table.plan.help')} ${t('table.plan.nextHand')}.` : t('table.plan.help')}>
-      {plan && target === null && (
-        <p role="status" className="col-span-2 text-center text-xs text-muted sm:col-span-4">
-          {t('table.plan.nextHand')}
-        </p>
-      )}
       {cell([{ plan: 'fold', tone: 'tk-act-fold' }, { plan: 'checkFold', tone: 'tk-act-fold' }])}
       {cell([{ plan: 'check', tone: 'tk-act-check' }, { plan: 'call', tone: 'tk-act-call' }])}
       {/* místo tlačítka Bet/Raise: plán na zvýšení nelze, ale pozice zůstává; dobrovolný straddle je tady */}
-      <div className="flex items-center justify-center">
+      <div className="flex min-w-0 flex-col items-center justify-center gap-0.5">
+        {/* Poznámka „platí pro příští handu“ leží v jinak prázdném místě po tlačítku Bet/Raise: nezabere vlastní řádek, takže se
+            tlačítka plánovaných tahů při jejím zobrazení ani zmizení nepohnou (jinak hrozí klepnutí na jiný tah). */}
+        {plan && target === null && (
+          <p role="status" className="kd-plan-note text-center text-xs text-muted">
+            {t('table.plan.nextHand')}
+          </p>
+        )}
         {view.info.straddle === 'optional' && onStraddle && (
           <label className="flex items-center gap-1 text-xs" title={t('table.straddleTip')}>
             <input type="checkbox" role="switch" aria-label={t('table.straddle')} checked={view.myStraddle} onChange={(e) => onStraddle(e.target.checked)} />

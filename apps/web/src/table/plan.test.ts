@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LegalActions, TableView } from '@kb/game-core';
-import { autoPrefKeys, cardPrefKeys, currentCallAmount, offeredPlans, planCallAmount, planFor, planTarget, resolvePlan, stepPlan, type PlanState } from './plan';
+import { autoPrefKeys, cardPrefKeys, currentCallAmount, offeredPlans, planCallAmount, planFor, planTarget, resolvePlan, stepPlan, tapHeld, type PlanState } from './plan';
 
 const legal = (over: Partial<LegalActions> = {}): LegalActions => ({ canFold: true, canCheck: false, callAmount: 0, canBet: false, canRaise: false, minRaiseTo: 0, maxRaiseTo: 0, ...over });
 
@@ -185,5 +185,17 @@ describe('předvolby u stolu: nabízí se jen to, co stůl a turnaj umí', () =>
     expect(cardPrefKeys({ showCards: true, runIt: 0, muckAllowed: false })).toEqual(['ui.showdownWinning']);
     expect(cardPrefKeys({ muckAllowed: true })).toEqual(['ui.showdownLosing']);
     expect(cardPrefKeys({})).toEqual([]);
+  });
+});
+
+describe('pojistka proti překliknutí z plánovaného tahu na akci', () => {
+  it('po začátku tahu akční tlačítka chvíli nereagují, pak už ano', () => {
+    expect(tapHeld(1_000_100, 1_000_000, 400)).toBe(true);
+    expect(tapHeld(1_000_399, 1_000_000, 400)).toBe(true);
+    expect(tapHeld(1_000_400, 1_000_000, 400)).toBe(false);
+  });
+  it('vypnutá pojistka (0) a lišta, která se nepřepnula (načtení stránky na tahu), nic nezdržují', () => {
+    expect(tapHeld(1_000_100, 1_000_000, 0)).toBe(false);
+    expect(tapHeld(1_000_100, 0, 400)).toBe(false);
   });
 });
