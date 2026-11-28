@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TableView } from '@kb/game-core';
-import { entryActions, positionText, postersByTarget, wantedList, type TournamentInfo } from './InfoCard';
+import { canPostBounty, entryActions, positionText, postersByTarget, wantedList, type TournamentInfo } from './InfoCard';
 
 
 const tour = (over: Partial<TournamentInfo> = {}): TournamentInfo => ({
@@ -65,6 +65,18 @@ describe('odměny na hlavu', () => {
     expect(m.get('p1')).toEqual(['Eva', 'Karel']);
     expect(m.get('p2')).toEqual(['Petr']);
     expect(m.get('p3')).toBeUndefined();
+  });
+});
+
+describe('vypsání odměny na hlavu od stolu', () => {
+  const me = (status: string | null) => ({ status, decideUntil: null, canRebuy: false, canAddon: false, canReenter: false });
+  it('v běžícím turnaji smí hráč ve hře, hráč rozhodující se o rebuy i ten, kdo už vypadl', () => {
+    for (const s of ['playing', 'deciding', 'out']) expect(canPostBounty(tour({ me: me(s) }))).toBe(true);
+  });
+  it('divák bez účasti, skončený turnaj a chybějící turnaj ne', () => {
+    expect(canPostBounty(tour({ me: me(null) }))).toBe(false);
+    expect(canPostBounty(tour({ me: me('out'), status: 'finished' }))).toBe(false);
+    expect(canPostBounty(null)).toBe(false);
   });
 });
 

@@ -29,7 +29,7 @@ export function ProfilePage() {
   const [pw, setPw] = useState({ current: '', next: '' });
   const [mail, setMail] = useState({ password: '', email: '' });
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string; where: 'pw' | 'mail' } | null>(null);
-  const notesOn = useSettings().values['ui.showPlayerNotes'] !== false;
+  const notesOn = useSettings().values['ui.showPlayerNotes'] === true;
   if (!me) return null;
   return (
     <div className="flex flex-col gap-3">

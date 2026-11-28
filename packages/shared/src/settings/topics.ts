@@ -46,8 +46,8 @@ export function homeTopics(device: 'phone' | 'desktop'): PersonalTopic[] {
  * Zvuk tu není: na počítači je v liště stolu pod 🔊, na telefonu má v tomtéž okně vlastní oddíl se všemi přepínači.
  */
 export const TABLE_QUICK: Readonly<Record<'phone' | 'desktop', readonly string[]>> = {
-  phone: ['ui.vibrate', 'ui.hideMyCards', 'ui.mobileTurnAlert'],
-  desktop: ['ui.hideMyCards', 'ui.hotkeysEnabled', 'ui.betChips'],
+  phone: ['ui.vibrate', 'ui.hideMyCards', 'ui.mobileTurnAlert', 'ui.showPlayerNotes'],
+  desktop: ['ui.hideMyCards', 'ui.hotkeysEnabled', 'ui.betChips', 'ui.showPlayerNotes'],
 };
 
 /** Karta „Rychlé“ na úvodní obrazovce: nejčastěji přepínaná nastavení, v tomto pořadí. */

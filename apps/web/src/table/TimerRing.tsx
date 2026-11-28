@@ -74,12 +74,16 @@ export function TimerRing({ deadline, offset, bank }: { deadline: number | null;
   );
 }
 
-/** Proužek pod avatarem: alternativní styl časovače (token `timer.style`). */
-export function TimerBar({ deadline, offset, bank }: { deadline: number | null; offset: number; bank: boolean }) {
+/**
+ * Proužek pod avatarem: alternativní styl časovače (token `timer.style`).
+ * `own` říká, čí čas běží: můj má barvy podle stavu (v pořádku, time bank, poslední vteřiny), čas protihráče má
+ * jednu vlastní barvu a nikdy nebliká, aby si ho hráč nespletl se svým.
+ */
+export function TimerBar({ deadline, offset, bank, own = true }: { deadline: number | null; offset: number; bank: boolean; own?: boolean }) {
   const timer = useTimer(deadline, offset, bank);
   if (timer === null) return null;
   return (
-    <div className="tk-timer-bar" data-bank={bank} data-urgent={timer.urgent} aria-hidden>
+    <div className="tk-timer-bar" data-owner={own ? 'mine' : 'other'} data-bank={bank} data-urgent={own && timer.urgent} aria-hidden>
       <span style={{ ['--p' as string]: String(timer.frac) }} />
     </div>
   );
@@ -99,12 +103,20 @@ export function Countdown({ deadline, offset, warn = false }: { deadline: number
   );
 }
 
-/** Tenký pruh přes celou šířku: ubývá s časem hráče na tahu; při time banku mění barvu. Vedle je moje zbývající rezerva. */
-export function TimeStrip({ deadline, offset, bank, reserve }: { deadline: number | null; offset: number; bank: boolean; reserve?: string }) {
+/**
+ * Tenký pruh přes celou šířku: ubývá s časem hráče na tahu; při time banku mění barvu. Vedle je moje zbývající rezerva.
+ * `own` a `label` říkají, čí čas běží (můj, nebo protihráče se jménem): jiná barva a popisek brání záměně.
+ */
+export function TimeStrip({ deadline, offset, bank, reserve, own = true, label }: { deadline: number | null; offset: number; bank: boolean; reserve?: string; own?: boolean; label?: string }) {
   const timer = useTimer(deadline, offset, bank);
   return (
     <div className="flex items-center gap-2" aria-hidden>
-      <div className="tk-timer-bar tk-timer-strip flex-1" data-bank={bank} data-urgent={timer?.urgent ?? false}>
+      {timer !== null && label && (
+        <span className="tk-timer-who" data-owner={own ? 'mine' : 'other'}>
+          {label}
+        </span>
+      )}
+      <div className="tk-timer-bar tk-timer-strip flex-1" data-owner={own ? 'mine' : 'other'} data-bank={bank} data-urgent={own && (timer?.urgent ?? false)}>
         {timer !== null && <span style={{ ['--p' as string]: String(timer.frac) }} />}
       </div>
       {reserve && <span className="font-mono text-xs text-muted">⏱ {reserve}</span>}

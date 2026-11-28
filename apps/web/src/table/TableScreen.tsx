@@ -336,12 +336,13 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
     <div className={`tk-screen flex flex-col gap-2 ${layout.hiddenSides.includes('right') ? 'tk-no-extra' : ''}`}>
       <div ref={roomRef} className="tk-room relative" style={{ '--room-h': String(roomSize.h) } as CSSProperties} {...myLook}>
         {mine && canRabbit && (
-          <div role="group" aria-label={t('table.widget.reveal')} className="tk-pop absolute bottom-1 right-1 z-20 flex flex-wrap items-center gap-1.5 rounded-md border border-info bg-surface p-1.5 shadow-lg">
-            {canRabbit && (
-              <button className={actionToneSm.special} onClick={() => void run(table.rabbit(tableId))}>
-                {t('table.rabbit')}
-              </button>
-            )}
+          <div role="group" aria-label={t('table.widget.reveal')} className="tk-pop absolute bottom-1 right-1 z-20">
+            <button className="kd-rabbit" title={t('table.rabbitHint')} onClick={() => void run(table.rabbit(tableId))}>
+              <span className="kd-rabbit-icon" aria-hidden>
+                🐇
+              </span>
+              <span>{t('table.rabbit')}</span>
+            </button>
           </div>
         )}
         {fx.length > 0 && <TableFx fx={fx} view={view} viewerSeat={view.viewerSeat ?? 0} spread={seatSpread(compactSeats, view.info.seatCount)} />}
@@ -392,6 +393,7 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
             {!multiRun && potEl}
             {view.rabbit && (
               <div className="flex items-center gap-1 text-xs text-felt-text">
+                <span aria-hidden>🐇</span>
                 {t('table.rabbit')}:
                 {view.rabbit.map((c) => (
                   <CardView key={c} card={c} small />
@@ -555,7 +557,7 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
       ) : (
         acting && (
           <p className="text-center text-sm text-muted">
-            {t('table.waitingFor', { nick: acting.name })} · <Countdown deadline={view.deadline} offset={clockOffset} warn />
+            {t('table.waitingFor', { nick: acting.name })} · <span className="tk-countdown-other"><Countdown deadline={view.deadline} offset={clockOffset} /></span>
             {view.bankActive && ` (${t('table.timeBank')})`}
           </p>
         )
@@ -875,14 +877,14 @@ function Seat({
           </span>
         )}
         <LookName userId={seat.playerId}>{seat.name}</LookName>
-        {!mine && <NoteDot userId={seat.playerId} onOpen={() => setNoteOpen(true)} />}
+        {!mine && userSettings['ui.showPlayerNotes'] === true && <NoteDot userId={seat.playerId} onOpen={() => setNoteOpen(true)} />}
       </div>
       {noteOpen && <NoteDialog userId={seat.playerId} nickname={seat.name} onClose={() => setNoteOpen(false)} />}
       <div className="tk-seat-stack">
         <Amount amount={stackShown} text={formatAmount(stackShown, view.info, inBb)} />
         {seat.hasCards && status && <span className="ml-1 text-xs opacity-80">{status}</span>}
       </div>
-      {acting && <TimerBar deadline={view.deadline} offset={offset} bank={view.bankActive} />}
+      {acting && <TimerBar deadline={view.deadline} offset={offset} bank={view.bankActive} own={mine} />}
       {compact ? (
         // Jeden řádek, vždy nejvýš to nejdůležitější: při dokládání karet šance, jinak právě provedená akce nebo sázka a bounty.
         (pct && oddsPct) || action || sound || seat.bet > 0 || (seat.wanted ?? 0) > 0 || (seat.bounty ?? 0) > 0 ? (

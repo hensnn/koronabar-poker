@@ -249,14 +249,22 @@ function usePosters(tournamentId: string | null | undefined, refreshKey: string)
   return useMemo(() => postersByTarget(rows), [rows]);
 }
 
+/**
+ * Smí hráč od stolu vypsat odměnu na hlavu? V běžícím turnaji každý, kdo se ho účastnil: i ten, kdo už vypadl
+ * (u stolu, kde hrál, tak nemusí kvůli odměně do okna turnaje). Divák bez účasti a skončený turnaj ne. Rozhoduje server.
+ */
+export function canPostBounty(tour: Pick<TournamentInfo, 'status' | 'me'> | null | undefined): boolean {
+  return !!tour && tour.status === 'running' && tour.me.status !== null;
+}
+
 export function BountiesBody({ view, tour, tournamentId }: { view: TableView; tour?: TournamentInfo | null; tournamentId?: string | null }) {
   const list = wantedList(view);
   const posters = usePosters(tournamentId, list.map((w) => `${w.userId}:${w.amount}`).join(','));
   const { me } = useSession();
   const [posting, setPosting] = useState(false);
   const mineId = view.seats.find((s) => s.playerId === me?.user.id)?.seat;
-  // Vypsat odměnu může hráč zapsaný v běžícím turnaji; tlačítko je při zapnutých odměnách vždy na místě.
-  const canPost = !!tournamentId && !!tour && tour.status === 'running' && tour.me.status === 'playing';
+  // Vypsat odměnu může účastník běžícího turnaje (i vyřazený); tlačítko je při zapnutých odměnách vždy na místě.
+  const canPost = !!tournamentId && canPostBounty(tour);
   const button = tournamentId ? (
     <>
       <button className={canPost ? actionToneSm.special : actionOffSm} disabled={!canPost} onClick={() => setPosting(true)}>

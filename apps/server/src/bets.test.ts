@@ -426,6 +426,18 @@ describe('odměna na hlavu', { timeout: 90_000 }, () => {
     expect(wallet(c, h.a)).toBe(START);
   });
 
+  it('vyřazený hráč smí dál vypsat odměnu na hráče, který ještě hraje; na vyřazeného už ne', async () => {
+    const s = await start();
+    const g = await setup(s);
+    await s.server.tournaments.start(g.org, g.id);
+    await s.server.tournaments.liveEliminate(g.org, g.id, g.c, [g.b]);
+    await idle(s);
+    await s.server.headBounties.post(g.c, g.id, g.a, 40);
+    expect(wallet(s, g.c)).toBe(START - 100 - 40);
+    expect(s.server.headBounties.wantedSync(g.id, g.a)).toBe(40);
+    expect(await code(s.server.headBounties.post(g.a, g.id, g.c, 40))).toBe('NOT_ELIGIBLE');
+  });
+
   it('pravidla: na sebe ne, limity částky a počtu, vypnutí, zablokovaný hráč mimo turnaj', async () => {
     const s = await start({ 'headBounty.maxPerPoster': 2 });
     const g = await setup(s);

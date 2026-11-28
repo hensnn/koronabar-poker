@@ -57,7 +57,7 @@ export function MobileMid({ view, mine, inBb: _inBb, offset, log, tableId }: { v
   const landscape = useLandscapePhone();
   const acting = view.actingSeat !== null;
   const parts: Record<MobileWidget, ReactNode> = {
-    timer: (acting || mine) && <TimeStrip key="timer" deadline={view.deadline} offset={offset} bank={view.bankActive} reserve={mine && view.info.timeBankMode && view.info.timeBankMode !== 'none' ? mmss(mine.timeBank * 1000) : undefined} />,
+    timer: (acting || mine) && <TimeStrip key="timer" deadline={view.deadline} offset={offset} bank={view.bankActive} own={!!mine && view.actingSeat === mine.seat} label={mine && view.actingSeat === mine.seat ? t('table.timer.mine') : view.seats.find((x) => x.seat === view.actingSeat)?.name} reserve={mine && view.info.timeBankMode && view.info.timeBankMode !== 'none' ? mmss(mine.timeBank * 1000) : undefined} />,
     best: mine && (
       <div key="best" className="flex items-center gap-3 rounded-md border border-line bg-surface px-3 py-1.5 text-sm">
         {view.myBest?.cards && view.myBest.cards.length > 0 && (

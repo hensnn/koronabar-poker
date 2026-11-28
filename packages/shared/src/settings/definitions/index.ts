@@ -800,7 +800,8 @@ const ui: SettingDef[] = [
   int('ui.noteWindowHeight', { category: 'ui', mutability: A, unit: 'px', scopes: USER }, 0, 0, 2000),
   text('ui.tableSide', { category: 'ui', mutability: A, scopes: USER }, '', 400),
   bool('ui.compactHeader', { category: 'ui', mutability: A, scopes: USER }, true),
-  bool('ui.showPlayerNotes', { category: 'ui', mutability: A, scopes: USER }, true),
+  // Off by default (owner's decision 28. 11. 2026): the note dot next to opponents' names at the table and the notes card in the profile.
+  bool('ui.showPlayerNotes', { category: 'ui', mutability: A, scopes: USER }, false),
   bool('ui.showSymbolAtTable', { category: 'ui', mutability: A, scopes: USER }, true),
   bool('ui.showChipLabelAtTable', { category: 'ui', mutability: A, scopes: USER }, true),
   bool('ui.rotateToMe', { category: 'ui', mutability: A, scopes: USER }, true),

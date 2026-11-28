@@ -143,6 +143,7 @@ export const csTournament: Record<string, string> = {
   'table.showCard1': 'Ukázat 1. kartu',
   'table.showCard2': 'Ukázat 2. kartu',
   'table.rabbit': 'Rabbit hunt',
+  'table.rabbitHint': 'Ukáže karty, které by ještě přišly, kdyby se handa dohrála.',
   'table.rabbitCards': 'Přišlo by: {cards}',
   'chat.sys.sevenTwo': '7-2 bonus! {nick} bere od ostatních {amount}.',
   'chat.sys.bombPot': 'Bomb pot! Všichni dali ante a hraje se od flopu.',

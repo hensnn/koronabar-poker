@@ -296,6 +296,29 @@ h3,
 .tk-timer-bar[data-bank='true'] > span {
   background: var(--tk-color-timerBank);
 }
+/* Čas protihráče má vlastní barvu ve všech stavech (ani time bank, ani poslední vteřiny ji nemění): nejde ho splést s mým. */
+.tk-timer-bar[data-owner='other'] > span,
+.tk-timer-bar[data-owner='other'][data-bank='true'] > span {
+  background: var(--tk-color-timerOther);
+}
+.tk-countdown-other {
+  color: var(--tk-color-timerOther);
+  font-weight: 600;
+}
+/* Popisek u pruhu na telefonu: čí čas běží. */
+.tk-timer-who {
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--tk-color-timerOther);
+}
+.tk-timer-who[data-owner='mine'] {
+  color: var(--tk-color-timerOk);
+}
 /* Poslední vteřiny tahu: časovač zčervená (a při zapnutých animacích bliká); stavový řádek a odpočet se zvýrazní. */
 .tk-timer-bar[data-urgent='true'] > span {
   background: var(--tk-color-timerWarn);
@@ -1449,3 +1472,38 @@ html[data-mobile-modern] body { overflow: hidden; }
 
 /* Telefon na šířku: jedna obrazovka. Vlevo stůl, vpravo nahoře pruh času, pod ním pevný ovládací panel a pod ním widgety, které si hráč zvolil. */
 [data-mobile-modern][data-landscape] .tk-side-col > .tk-mid-top { order: 0; }
+
+/* Tlačítko Rabbit hunt: výrazná pilulka se zajícem, který při zobrazení poskočí. */
+.kd-rabbit {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 1.5);
+  border-radius: 9999px;
+  border: 2px solid var(--tk-color-accent);
+  background: var(--tk-color-surface);
+  color: var(--tk-color-text);
+  padding: calc(var(--spacing) * 1) calc(var(--spacing) * 3) calc(var(--spacing) * 1) calc(var(--spacing) * 2);
+  font-weight: 700;
+  line-height: 1.2;
+  box-shadow: 0 calc(var(--spacing) * 0.5) calc(var(--spacing) * 2) color-mix(in srgb, var(--tk-color-accent) 45%, transparent);
+}
+.kd-rabbit:hover,
+.kd-rabbit:focus-visible {
+  background: color-mix(in srgb, var(--tk-color-accent) 18%, var(--tk-color-surface));
+}
+.kd-rabbit-icon {
+  display: inline-block;
+  font-size: 1.5em;
+  line-height: 1;
+  transform-origin: 50% 100%;
+  animation: kd-rabbit-hop calc(1.6s / var(--tk-anim-speed)) ease-in-out infinite;
+}
+@keyframes kd-rabbit-hop {
+  0%, 55%, 100% { transform: translateY(0) rotate(0deg); }
+  20% { transform: translateY(-28%) rotate(-10deg); }
+  38% { transform: translateY(0) rotate(0deg); }
+  46% { transform: translateY(-12%) rotate(6deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kd-rabbit-icon { animation: none; }
+}
