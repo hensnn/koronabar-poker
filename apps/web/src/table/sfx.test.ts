@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TableView } from '@kb/game-core';
-import { detectSfx, statusSfxDue, warningMarks, warningPlan } from './sfx';
+import { createDefaultRegistry } from '@kb/shared';
+import { SFX_THEMES, detectSfx, sfxLengthMs, statusSfxDelay, statusSfxDue, warningMarks, warningPlan } from './sfx';
 import { isUrgent } from './TimerRing';
 
 
@@ -92,5 +93,19 @@ describe('zvuk při změně statusu (koruna, podběrák)', () => {
     expect(statusSfxDue('a', 'a')).toBe(false);
     expect(statusSfxDue('a', null)).toBe(false);
     expect(statusSfxDue(null, null)).toBe(false);
+  });
+  it('zpoždění se čte z nastavení; chybějící nebo nesmyslná hodnota znamená hned', () => {
+    expect(statusSfxDelay({ 'ui.sfxStatusDelayMs': 1500 })).toBe(1500);
+    expect(statusSfxDelay({ 'ui.sfxStatusDelayMs': 0 })).toBe(0);
+    expect(statusSfxDelay({ 'ui.sfxStatusDelayMs': -5 })).toBe(0);
+    expect(statusSfxDelay({})).toBe(0);
+  });
+  it('výchozí zpoždění je delší než znělka výhry i vyřazení v každé sadě zvuků (status se mění ve stejné chvíli a jinak by s nimi splynul)', () => {
+    const delay = Number(createDefaultRegistry().get('ui.sfxStatusDelayMs')!.default);
+    for (const theme of SFX_THEMES) for (const s of ['win', 'winMe', 'knockout'] as const) expect(delay, `${theme} ${s}`).toBeGreaterThan(sfxLengthMs(s, theme));
+  });
+  it('zvuky statusu jsou delší než znělky, po kterých hrají (nejsou to jen krátká pípnutí)', () => {
+    expect(sfxLengthMs('crown', 'classic')).toBeGreaterThan(sfxLengthMs('winMe', 'classic'));
+    expect(sfxLengthMs('net', 'classic')).toBeGreaterThan(sfxLengthMs('knockout', 'classic'));
   });
 });

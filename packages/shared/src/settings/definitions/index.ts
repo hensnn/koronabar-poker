@@ -904,6 +904,7 @@ const ui: SettingDef[] = [
   bool('ui.clockShowTimeBank', { category: 'ui', mutability: A, scopes: USER }, true),
   // Sound when the chip leader's crown or the bounty hunter's net moves to another player.
   bool('ui.sfxStatus', { category: 'ui', mutability: A, scopes: USER }, true),
+  int('ui.sfxStatusDelayMs', { category: 'ui', mutability: A, scopes: USER, unit: 'ms', dependsOn: { key: 'ui.sfxStatus', truthy: true } }, 1200, 0, 5000, 100),
   // How many one-tap sound emotes (favourites first, then the most recently used) the quick row at the table shows.
   int('sounds.quickCount', { category: 'sounds', mutability: A, scopes: USER, unit: 'x' }, 6, 0, 24),
   bool('ui.sfxAllIn', { category: 'ui', mutability: A, scopes: USER }, true),

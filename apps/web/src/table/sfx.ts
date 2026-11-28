@@ -79,9 +79,20 @@ const DEF: Record<SfxName, { tones?: Tone[]; noise?: Noise; noises?: Noise[] }> 
   knockout: { tones: [{ f: 160, to: 70, at: 0, len: 0.35, gain: 0.5, type: 'sine' }], noise: { at: 0, len: 0.12, gain: 0.25, freq: 600 } },
   level: { tones: [{ f: 988, at: 0, len: 0.4, gain: 0.3, type: 'sine' }, { f: 1319, at: 0.12, len: 0.5, gain: 0.25, type: 'sine' }] },
   bubble: { tones: [{ f: 196, at: 0, len: 0.9, gain: 0.45, type: 'sine' }, { f: 392, at: 0, len: 0.7, gain: 0.2, type: 'sine' }] },
-  // Změna statusu u stolu: koruna chipleadera je krátká jasná fanfára, podběrák lovce bounty švihnutí a žbluňknutí.
-  crown: { tones: [{ f: 784, at: 0, len: 0.1, gain: 0.3, type: 'triangle' }, { f: 1047, at: 0.09, len: 0.1, gain: 0.3, type: 'triangle' }, { f: 1319, at: 0.18, len: 0.1, gain: 0.3, type: 'triangle' }, { f: 1568, at: 0.27, len: 0.45, gain: 0.32, type: 'triangle' }, { f: 3136, at: 0.27, len: 0.3, gain: 0.1, type: 'sine' }] },
-  net: { noises: Array.from({ length: 5 }, (_, i) => ({ at: i * 0.035, len: 0.06, gain: 0.2, freq: 900 + i * 500 })), tones: [{ f: 520, to: 180, at: 0.2, len: 0.16, gain: 0.45, type: 'sine' }, { f: 260, to: 420, at: 0.36, len: 0.1, gain: 0.25, type: 'sine' }] },
+  // Změna statusu u stolu. Koruna chipleadera: fanfára „ta-ta-ta-tá“ (tři stejné krátké tóny a dlouhý vyšší s akordem),
+  // ostřejší barvou než znělka výhry, aby se s ní nepletla. Podběrák lovce bounty: švihnutí a dvojí šplouchnutí.
+  crown: {
+    tones: [
+      ...[0, 0.14, 0.28].map((at) => ({ f: 784, at, len: 0.11, gain: 0.26, type: 'sawtooth' as const })),
+      { f: 1047, at: 0.44, len: 0.7, gain: 0.3, type: 'sawtooth' },
+      { f: 1319, at: 0.44, len: 0.7, gain: 0.16, type: 'triangle' },
+      { f: 523, at: 0.44, len: 0.7, gain: 0.16, type: 'triangle' },
+    ],
+  },
+  net: {
+    noises: Array.from({ length: 7 }, (_, i) => ({ at: i * 0.04, len: 0.07, gain: 0.3, freq: 700 + i * 450 })),
+    tones: [{ f: 560, to: 170, at: 0.3, len: 0.18, gain: 0.5, type: 'sine' }, { f: 240, to: 460, at: 0.5, len: 0.12, gain: 0.35, type: 'sine' }, { f: 300, to: 520, at: 0.66, len: 0.1, gain: 0.25, type: 'sine' }],
+  },
 };
 
 let ctx: AudioContext | null = null;
@@ -125,14 +136,20 @@ const WOOD: Partial<Record<SfxName, Def>> = {
 };
 
 /** Zvuk podle zvolené sady. */
-function defFor(name: SfxName): Def {
-  const theme = String((resolveFor().values as Record<string, unknown>)['ui.sfxTheme'] ?? 'classic');
+function defFor(name: SfxName, theme = String((resolveFor().values as Record<string, unknown>)['ui.sfxTheme'] ?? 'classic')): Def {
   const base = DEF[name];
   if (theme === 'soft') return scale(base, { type: 'sine', tone: 0.7, noise: 0.8, freq: 0.6 });
   if (theme === 'retro') return scale(base, { type: 'square', tone: 0.55, noise: 0.7 });
   if (theme === 'casino') return CASINO[name] ?? base;
   if (theme === 'wood') return WOOD[name] ?? scale(base, { type: 'sine', tone: 0.7, noise: 0.8, freq: 0.6 });
   return base;
+}
+
+/** Délka zvuku v milisekundách v dané sadě (od začátku po dozvuk posledního tónu nebo šumu). */
+export function sfxLengthMs(name: SfxName, theme: SfxTheme): number {
+  const d = defFor(name, theme);
+  const ends = [...(d.tones ?? []), ...(d.noises ?? []), ...(d.noise ? [d.noise] : [])].map((x) => x.at + x.len);
+  return Math.round(Math.max(0, ...ends) * 1000);
 }
 
 export function playSfx(name: SfxName, volume: number): void {
@@ -246,14 +263,37 @@ export function statusSfxDue(prev: string | null | undefined, next: string | nul
   return prev !== undefined && next !== null && next !== prev;
 }
 
-/** Zvukový doprovod změny statusu u stolu: `ready` říká, že údaje turnaje už dorazily (první stav se jen zapamatuje). */
+/** O kolik se zvuk změny statusu zpozdí za změnou (osobní nastavení); nesmyslná hodnota = hned. */
+export function statusSfxDelay(values: Record<string, unknown>): number {
+  const ms = Number(values['ui.sfxStatusDelayMs']);
+  return Number.isFinite(ms) && ms > 0 ? ms : 0;
+}
+
+/**
+ * Zvukový doprovod změny statusu u stolu: `ready` říká, že údaje turnaje už dorazily (první stav se jen zapamatuje).
+ * Status se mění na konci handy, kdy hraje znělka výhry nebo vyřazení, proto zvuk zazní až se zpožděním z nastavení.
+ * Další změna dřív, než zazní, starý zvuk zruší (zazní jen ten poslední).
+ */
 export function useStatusSfx(name: 'crown' | 'net', holderId: string | null, ready: boolean): void {
   const prev = useRef<string | null | undefined>(undefined);
+  const timer = useRef<number | null>(null);
   useEffect(() => {
     if (!ready) return;
-    if (statusSfxDue(prev.current, holderId)) fireSfx(name);
+    const due = statusSfxDue(prev.current, holderId);
     prev.current = holderId;
+    if (!due) return;
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      timer.current = null;
+      fireSfx(name);
+    }, statusSfxDelay(resolveFor().values as Record<string, unknown>));
   }, [name, holderId, ready]);
+  useEffect(
+    () => () => {
+      if (timer.current !== null) window.clearTimeout(timer.current);
+    },
+    [],
+  );
 }
 
 /** Zvuk události mimo hook stolu (např. rebuy): respektuje zapnutí zvuků, hlasitost a zvuky událostí. */

@@ -1117,3 +1117,10 @@ Zadání: 14 bodů (chat před turnajem, časomíra, odměna na hlavu, Rabbit hu
 - Příčina: turnaj s vypnutým přepínačem „Povolit odměny na hlavu“ (`tournament.headBounty`). Widget Odměny u stolu se řídil jen obecným přepínačem herny, takže tlačítko nabízel i tam, kde odměny vypsat nejdou; okno pak odpověď serveru „vypnuto“ ukazovalo jako nekonečné načítání.
 - Oprava: pohled turnaje nese údaj `headBounty` (obecný přepínač i přepínač turnaje). V turnaji bez odměn se widget Odměny ani tlačítko u stolu nenabízí. Okno má pro vypnuté odměny vlastní sdělení (`bounty.offHere`) a „Načítám…“ ukazuje jen do odpovědi serveru.
 - Testy: `panels.test.ts` (tlačítko, widget, stavy okna), `bets.test.ts` (údaj v pohledu turnaje). Ověřeno v prohlížeči na dvou turnajích: s odměnami (odměna od stolu vypsána a po zrušení turnaje vrácena) a bez nich (widget ani tlačítko tam nejsou).
+
+**Oprava: zvuk změny statusu (koruna, podběrák) nebyl slyšet (28. 11. 2026 večer)**
+- Příčina (změřeno v prohlížeči na turnaji s boty): fanfára koruny se přehrála, ale 0,1 s po znělce výhry, protože chipleader se mění právě na konci handy. Obě znělky měly stejnou barvu tónu i podobnou melodii, takže fanfára se znělkou výhry splynula. Podběrák se stejně kryl se zvukem vyřazení.
+- Oprava: zvuk statusu zazní se zpožděním z nového osobního nastavení `ui.sfxStatusDelayMs` (výchozí 1200 ms, 0 = hned); další změna před zazněním starý zvuk zruší. Fanfára koruny je nová („ta-ta-ta-tá“, ostřejší barva tónu, s akordem), podběrák je delší a hlasitější (švihnutí a dvojí šplouchnutí).
+- Testy (`sfx.test.ts`): čtení zpoždění z nastavení; výchozí zpoždění je delší než znělka výhry i vyřazení v každé sadě zvuků.
+- Ověřeno v prohlížeči: při dvou změnách chipleadera zazněla fanfára 1,3 s po znělce výhry. Ověřeno měřením přehrávaných tónů, ne poslechem; podběrák naživo ověřen nebyl (zkušební turnaj nebyl bounty).
+- Připomenutí pravidel: koruna (a tím i její zvuk) se uděluje až od tří hráčů ve hře a jen při jediném vedoucím; při prvním načtení stolu je ticho.
