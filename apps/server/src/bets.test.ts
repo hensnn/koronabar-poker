@@ -322,6 +322,62 @@ describe('odměna na hlavu', { timeout: 90_000 }, () => {
     expect(list.bounties.every((x) => x.status === 'paid')).toBe(true);
   });
 
+  // Owner's decision (28. 11. 2026): the poster chooses when the reward pays out, on every bust or only on the final elimination.
+  it('podmínku výplaty určuje zadavatel: „při každém vypadnutí“ se vyplatí hned, „až při vyřazení“ čeká na vyřazení', async () => {
+    const s = await start();
+    const g = await setup(s);
+    await s.server.headBounties.post(g.a, g.id, g.c, 50, {}, { condition: 'bust' });
+    await s.server.headBounties.post(g.org, g.id, g.c, 30);
+    expect(await code(s.server.headBounties.post(g.a, g.id, g.c, 10, {}, { condition: 'kdykoli' as never }))).toBe('INVALID');
+    const before = await s.server.headBounties.list(g.id);
+    expect(before.bounties.map((x) => x.condition).sort()).toEqual(['bust', 'eliminated']);
+    // turnaj bez rebuy a nového vstupu: vypadnutí je totéž co vyřazení, volba se nenabízí
+    expect(before.conditions).toEqual({ choice: false, default: 'eliminated' });
+    await s.server.tournaments.start(g.org, g.id);
+    // vypadnutí, které nikdo nezpůsobil: odměna zůstává vypsaná
+    await s.server.headBounties.onBust(g.id, g.c, []);
+    expect(s.server.headBounties.wantedSync(g.id, g.c)).toBe(80);
+    // hráč b připravil c o všechny žetony: dostane jen odměnu „při každém vypadnutí“
+    await s.server.headBounties.onBust(g.id, g.c, [{ userId: g.b, weight: 1 }]);
+    expect(wallet(s, g.b)).toBe(START - 100 + 50);
+    expect(s.server.headBounties.wantedSync(g.id, g.c)).toBe(30);
+    const mid = await s.server.headBounties.list(g.id);
+    expect(Object.fromEntries(mid.bounties.map((x) => [x.condition, x.status]))).toEqual({ bust: 'paid', eliminated: 'open' });
+    // další vypadnutí už nic dalšího nevyplatí
+    await s.server.headBounties.onBust(g.id, g.c, [{ userId: g.b, weight: 1 }]);
+    expect(wallet(s, g.b)).toBe(START - 100 + 50);
+    // definitivní vyřazení hráčem a: zbylá odměna jde jemu
+    await s.server.tournaments.liveEliminate(g.org, g.id, g.c, [g.a]);
+    await idle(s);
+    expect(wallet(s, g.a)).toBe(START - 100 - 50 + 30);
+    expect((await s.server.headBounties.list(g.id)).bounties.every((x) => x.status === 'paid')).toBe(true);
+    expect(s.server.ledger.balance(accounts.wallet(g.org)) + wallet(s, g.a) + wallet(s, g.b) + wallet(s, g.c)).toBe(4 * START - 300);
+  });
+
+  it('v turnaji s rebuy se volba nabízí, předvolba je z nastavení a vypadnutí u stolu vyplatí odměnu, i když hráč může koupit rebuy', async () => {
+    const s = await start({ 'headBounty.defaultCondition': 'bust' });
+    const org = await s.user('organizator');
+    const [a, b, c] = [await s.user(), await s.user(), await s.user()];
+    const { id } = await s.server.tournaments.create(org, { name: 'S rebuy', templateId: 'tour-turbo', settings: { ...LIVE, 'tournament.rebuyEnabled': true, 'tournament.rebuyUntilLevel': 9, 'tournament.rebuyWhen': 'busted' } });
+    for (const p of [a, b, c]) await s.server.tournaments.liveRegister(org, id, p);
+    expect((await s.server.headBounties.list(id)).conditions).toEqual({ choice: true, default: 'bust' });
+    // bez volby platí předvolba z nastavení
+    await s.server.headBounties.post(a, id, c, 50);
+    await s.server.headBounties.post(org, id, c, 30, {}, { condition: 'eliminated' });
+    expect((await s.server.headBounties.list(id)).bounties.map((x) => x.condition).sort()).toEqual(['bust', 'eliminated']);
+    await s.server.tournaments.start(org, id);
+    // Stůl hlásí vypadnutí (c prohrál všechno s b); turnaj z něj udělá událost „busted“ a ta spustí výplatu.
+    const tour = (s.server.tournaments as unknown as { tours: Map<string, { onTableEvent: (e: unknown) => void; state: () => { players: { userId: string; status: string }[] } }> }).tours.get(id)!;
+    tour.onTableEvent({ type: 'bust', players: [{ userId: c, startStack: 1500 }], hand: [{ userId: c, invested: 1500, won: 0 }, { userId: b, invested: 1500, won: 3000 }] });
+    await idle(s);
+    // hráč není vyřazen (rozhoduje o rebuy), odměna „při každém vypadnutí“ je přesto vyplacená
+    expect(tour.state().players.find((p) => p.userId === c)!.status).toBe('deciding');
+    expect(wallet(s, b)).toBe(START - 100 + 50);
+    const after = await s.server.headBounties.list(id);
+    expect(Object.fromEntries(after.bounties.map((x) => [x.condition, x.status]))).toEqual({ bust: 'paid', eliminated: 'open' });
+    expect(s.server.headBounties.wantedSync(id, c)).toBe(30);
+  });
+
   it('storno odměny na hlavu: vyplacená se vrátí zadavateli, ve statistikách po ní nezůstane nic; čekající a propadlá taky; jen oprávněný s důvodem', async () => {
     const { sideNets } = await import('./side-results.js');
     const s = await start();

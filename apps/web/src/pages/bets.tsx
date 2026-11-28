@@ -38,6 +38,8 @@ interface BountyDto {
   poster: Person;
   amount: number;
   status: string;
+  /** Kdy se vyplatí: eliminated = až při definitivním vyřazení, bust = při každém vypadnutí. */
+  condition?: string;
 }
 interface Data {
   enabled: boolean;
@@ -47,7 +49,7 @@ interface Data {
   referee: boolean;
   players: Person[];
   bets: BetDto[];
-  headBounties: { enabled: boolean; canCancel?: boolean; limits: { min: number; max: number; maxPerPoster: number }; bounties: BountyDto[] };
+  headBounties: { enabled: boolean; canCancel?: boolean; limits: { min: number; max: number; maxPerPoster: number }; /** Volba podmínky výplaty (jen v turnaji s rebuy nebo novým vstupem) a co je předvolené. */ conditions?: { choice: boolean; default: string }; bounties: BountyDto[] };
 }
 
 const label = (b: BetDto): string => {
@@ -351,6 +353,9 @@ function BountyForm({ data, meId, tournamentId, run }: { data: Data; meId: strin
   const hb = data.headBounties;
   const [target, setTarget] = useState('');
   const [amount, setAmount] = useState(String(hb.limits.min));
+  // Podmínku výplaty volí ten, kdo odměnu vypisuje; nabízí se jen tam, kde hráč může po vypadnutí hrát dál.
+  const choice = hb.conditions?.choice === true;
+  const [condition, setCondition] = useState(hb.conditions?.default === 'bust' ? 'bust' : 'eliminated');
   return (
     <div className="flex flex-col gap-2">
       <Select label={t('bounty.target')} value={target} onChange={(e) => setTarget(e.target.value)}>
@@ -364,8 +369,20 @@ function BountyForm({ data, meId, tournamentId, run }: { data: Data; meId: strin
           ))}
       </Select>
       <TextInput label={`${t('bounty.amount')} (${hb.limits.min}–${hb.limits.max})`} type="number" min={hb.limits.min} max={hb.limits.max} value={amount} onChange={(e) => setAmount(e.target.value)} />
+      {choice && (
+        <fieldset className="flex flex-col gap-1 text-sm" title={t('bounty.conditionHelp')}>
+          <legend className="mb-1 font-medium">{t('bounty.condition')}</legend>
+          {(['eliminated', 'bust'] as const).map((c) => (
+            <label key={c} className="flex items-center gap-2">
+              <input type="radio" name="bounty-condition" value={c} checked={condition === c} onChange={() => setCondition(c)} />
+              {t(`bounty.condition.${c}`)}
+            </label>
+          ))}
+          <p className="text-xs text-muted">{t('bounty.conditionHelp')}</p>
+        </fieldset>
+      )}
       <div>
-        <Button variant="primary" disabled={!target} onClick={() => void run(() => post(`/api/tournaments/${tournamentId}/bounties`, { targetId: target, amount: Number(amount) }))}>
+        <Button variant="primary" disabled={!target} onClick={() => void run(() => post(`/api/tournaments/${tournamentId}/bounties`, { targetId: target, amount: Number(amount), ...(choice ? { condition } : {}) }))}>
           {t('bounty.post')}
         </Button>
       </div>
@@ -436,6 +453,7 @@ function BountyCard({ data, meId, tournamentId, run }: { data: Data; meId: strin
               <span className="font-mono">{x.amount}</span>
               <span className="text-muted">{t('bounty.by', { nick: x.poster.nickname })}</span>
               <Badge tone={x.status === 'open' ? 'warning' : 'muted'}>{t(`bounty.status.${x.status}`)}</Badge>
+              {x.condition === 'bust' && <span className="text-xs text-muted">{t('bounty.tag.bust')}</span>}
               {x.status === 'open' && sums.get(x.target.userId) !== x.amount && <span className="text-xs text-muted">{t('bounty.total', { n: sums.get(x.target.userId) ?? 0 })}</span>}
               {hb.canCancel && x.status !== 'returned' && x.status !== 'cancelled' && (
                 <Button

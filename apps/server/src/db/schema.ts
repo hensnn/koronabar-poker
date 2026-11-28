@@ -1007,6 +1007,8 @@ export const headBounties = pgTable(
     amount: money('amount').notNull(),
     /** open | paid | returned | forfeited | cancelled */
     status: text('status').notNull().default('open'),
+    /** When it pays out, chosen by the poster: eliminated (the target leaves the tournament for good) | bust (the target loses all chips, even if a rebuy or re-entry follows). */
+    condition: text('condition').notNull().default('eliminated'),
     paidTo: jsonb('paid_to').$type<{ userId: string; amount: number }[]>(),
     createdAt: createdAt(),
     settledAt: timestamp('settled_at', { withTimezone: true }),

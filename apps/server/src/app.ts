@@ -674,6 +674,8 @@ export async function buildServer(opts: ServerOptions = {}) {
       // Animace u stolu: veřejné události turnaje (hodnoty rebuy a add-onu jsou z nastavení hry) jdou všem klientům.
       if (e.type === 'rebuy' || e.type === 'addon' || e.type === 'reentry' || e.type === 'knockout' || e.type === 'eliminated' || e.type === 'level' || e.type === 'bubble' || e.type === 'finished') emitTournamentFx(id, e);
       if (e.type === 'started' || e.type === 'level' || e.type === 'eliminated' || e.type === 'finished' || e.type === 'cancelled') void betsRef?.syncTournament(id).catch((err) => console.error('Sázky:', err instanceof Error ? err.message : err));
+      // Every bust pays the head bounties posted "on every bust"; the rest wait for the final elimination (the service runs them in order).
+      if (e.type === 'busted') void bountiesRef?.onBust(id, e.userId, e.by.map((k) => ({ userId: k.userId, weight: k.weight }))).catch((err) => console.error('Odměny na hlavu:', err instanceof Error ? err.message : err));
       if (e.type === 'eliminated') void bountiesRef?.onEliminated(id, e.userId, e.by.map((k) => ({ userId: k.userId, weight: k.weight }))).catch((err) => console.error('Odměny na hlavu:', err instanceof Error ? err.message : err));
       if (e.type === 'finished' && e.results[0]) void sounds?.jingle(e.results[0].userId, 'win', { kind: 'table', id: tournaments.tableIdsOf(id)[0] ?? id }).catch(() => undefined);
       if (e.type === 'finished') void bountiesRef?.onFinished(id, e.results[0]?.userId ?? null).catch((err) => console.error('Odměny na hlavu:', err instanceof Error ? err.message : err));

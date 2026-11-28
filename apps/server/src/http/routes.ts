@@ -48,7 +48,7 @@ import { LiveError, type LiveCashService } from '../live-cash.js';
 import { TvError, type TvService } from '../tv.js';
 import { AnnouncerError, type AnnouncerService } from '../announcer.js';
 import { EveningError, type EveningService } from '../evenings.js';
-import { BetError, type BetService, type HeadBountyService } from '../bets.js';
+import { BOUNTY_CONDITIONS, BetError, type BetService, type HeadBountyService } from '../bets.js';
 import { LimitsError, type LimitsService } from '../limits.js';
 import { NotesError, type NotesService } from '../notes.js';
 import { HandError, type SharedHandService } from '../shared-hands.js';
@@ -1523,8 +1523,8 @@ export async function registerRoutes(app: FastifyInstance, svc: Services, opts: 
     reply.send({ ok: true });
   }));
   app.post('/api/tournaments/:id/bounties', betGuard(async (req, reply) => {
-    const b = z.object({ targetId: z.string().uuid(), amount: z.number().int() }).parse(req.body);
-    reply.send(await svc.headBounties().post(need(req).id, tid(req), b.targetId, b.amount, meta(req)));
+    const b = z.object({ targetId: z.string().uuid(), amount: z.number().int(), condition: z.enum(BOUNTY_CONDITIONS).optional() }).parse(req.body);
+    reply.send(await svc.headBounties().post(need(req).id, tid(req), b.targetId, b.amount, meta(req), { condition: b.condition }));
   }));
 
   app.post('/api/tournaments/:id/bounties/:bountyId/cancel', betGuard(async (req, reply) => {

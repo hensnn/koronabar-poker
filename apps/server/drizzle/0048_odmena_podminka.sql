@@ -1,0 +1,1 @@
+ALTER TABLE "head_bounties" ADD COLUMN "condition" text DEFAULT 'eliminated' NOT NULL;

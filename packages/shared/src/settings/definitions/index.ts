@@ -410,6 +410,7 @@ const themeSettings: SettingDef[] = [
   int('headBounty.maxPerPoster', { category: 'special', mutability: ADM, scopes: GLOBAL, unit: 'x' }, 5, 1, 100),
   choice('headBounty.noKiller', { category: 'special', mutability: ADM, scopes: GLOBAL }, 'return', ['return', 'house', 'winner']),
   choice('headBounty.survived', { category: 'special', mutability: ADM, scopes: GLOBAL }, 'return', ['return', 'house', 'winner']),
+  choice('headBounty.defaultCondition', { category: 'special', mutability: ADM, scopes: GLOBAL }, 'eliminated', ['eliminated', 'bust']),
   bool('liveCash.enabled', { category: 'system', mutability: ADM, scopes: GLOBAL }, false),
   bool('evening.enabled', { category: 'evening', mutability: ADM, scopes: GLOBAL }, true),
   bool('evening.autoCreate', { category: 'evening', mutability: ADM, scopes: GLOBAL }, true),

@@ -251,6 +251,88 @@ describe('turnaj: registrace a peníze', () => {
 
 
 
+  // Owner's report (28. 11. 2026): a player who had just lost everything could buy a rebuy in the gap before the next deal.
+  // The bust was then never processed and the winner got no bounty.
+  describe('rebuy těsně po prohře všech žetonů', () => {
+    const cfg = { 'tournament.rebuyEnabled': true, 'tournament.rebuyWhen': 'belowStart', 'tournament.rebuyUntilLevel': 9, 'tournament.rebuyMax': 9, 'tournament.bountyType': 'fixed', 'tournament.bountyPercent': 30 };
+    const status = (h: Harness, u: string) => h.tour.state().players.find((p) => p.userId === u)!.status;
+    const zeroFor = (h: Harness, loser: string) => {
+      (h.table as unknown as { chipsOf: (u: string) => number }).chipsOf = (u) => (u === loser ? 0 : 1500);
+      (h.table as unknown as { publicChipsOf: (u: string) => number }).publicChipsOf = (u) => (u === loser ? 0 : 1500);
+    };
+
+    it('s nulou žetonů před zpracováním vypadnutí rebuy nejde; po vypadnutí ano', () => {
+      const h = harness(cfg);
+      registerAll(h);
+      h.tour.start();
+      zeroFor(h, 'u1');
+      expect(h.tour.canRebuy('u1')).toBe(false);
+      expect(() => h.tour.rebuy('u1')).toThrow(TournamentError);
+      expect(h.tour.state().players.find((p) => p.userId === 'u1')!.rebuys).toBe(0);
+      // ostatní se startovním stackem dokoupit smějí (podmínku splňují)
+      expect(h.tour.canRebuy('u2')).toBe(true);
+      // vypadnutí se zpracuje: hráč rozhoduje a rebuy už jde
+      h.tour.onTableEvent({ type: 'bust', players: [{ userId: 'u1', startStack: 3000 }], hand: [] } as never);
+      expect(status(h, 'u1')).toBe('deciding');
+      expect(h.tour.canRebuy('u1')).toBe(true);
+      h.tour.rebuy('u1');
+      expect(status(h, 'u1')).toBe('playing');
+    });
+
+    it('při skrytém dokládání karet se rozhoduje podle stacku, se kterým hráč do handy šel, takže se výsledek neprozradí', () => {
+      const h = harness({ ...cfg, 'tournament.rebuyBelowChips': 1000 });
+      registerAll(h);
+      h.tour.start();
+      const t = h.table as unknown as { chipsOf: (u: string) => number; publicChipsOf: (u: string) => number };
+      // u1 šel do handy s 800 (pod hranicí) a ve skutečnosti už prohrál; u2 šel s 3000 (nad hranicí) a také prohrál
+      t.chipsOf = (u) => (u === 'u1' || u === 'u2' ? 0 : 1500);
+      t.publicChipsOf = (u) => (u === 'u1' ? 800 : u === 'u2' ? 3000 : 1500);
+      expect(h.tour.canRebuy('u1')).toBe(true);
+      expect(h.tour.canRebuy('u2')).toBe(false);
+    });
+
+    it('na skutečných hrách: kdo přijde o všechno, koupí rebuy až po vypadnutí, a každé vypadnutí vyplatí bounty', async () => {
+      // Hranice 1 žeton: během hry nesplní podmínku nikdo, kdo má žetony. Dřív ji „splnil“ poražený s nulou před dalším rozdáním.
+      const h = harness({ ...cfg, 'tournament.rebuyBelowChips': 1, 'tournament.fee': 0 }, 4, 21);
+      registerAll(h);
+      h.tour.start();
+      const rnd = seededRandom(21);
+      let early = 0;
+      let afterBust = 0;
+      for (let i = 0; i < 20_000 && h.tour.state().status === 'running' && afterBust < 6; i++) {
+        const v = h.table.viewFor(null);
+        if (h.table.currentPhase() === 'hand' && v.actingSeat !== null) {
+          const p = v.seats.find((s) => s.seat === v.actingSeat)!;
+          const legal = h.table.viewFor(p.playerId).legal;
+          if (legal) h.table.act(p.playerId, randomLegalAction(legal, rnd));
+        }
+        // každý hráč zkouší rebuy v každém okamžiku, tedy i v mezeře mezi koncem handy a dalším rozdáním
+        for (const pl of h.tour.state().players) {
+          const before = pl.status;
+          try {
+            h.tour.rebuy(pl.userId);
+            if (before === 'deciding') afterBust++;
+            else early++;
+          } catch (e) {
+            if (!(e instanceof TournamentError)) throw e;
+          }
+        }
+        h.clock.advance(Math.floor(rnd() * 400));
+        await Promise.resolve();
+      }
+      expect(afterBust).toBeGreaterThanOrEqual(6);
+      expect(early).toBe(0);
+      // každé vypadnutí (i to s následným rebuy) vyplatilo bounty tomu, kdo hráče porazil
+      const knockouts = h.events.filter((e) => (e as { type: string }).type === 'knockout').length;
+      expect(knockouts).toBeGreaterThanOrEqual(afterBust);
+      // a každé vypadnutí ohlásilo, kdo hráče o žetony připravil (podklad pro odměny na hlavu „při každém vypadnutí“)
+      const busted = h.events.filter((e): e is Extract<TournamentEvent, { type: 'busted' }> => e.type === 'busted');
+      expect(busted.length).toBeGreaterThanOrEqual(afterBust);
+      expect(busted.every((e) => e.by.length > 0 && e.by.every((k) => k.userId !== e.userId))).toBe(true);
+      expect(h.ledger.totalIsZero(allAccounts(h))).toBe(true);
+    });
+  });
+
   describe('události pro animace: hodnoty podle nastavení hry', () => {
     it('rebuy, add-on a nový vstup nesou počet žetonů a cenu z nastavení této hry', () => {
       const h = harness({ 'tournament.rebuyEnabled': true, 'tournament.rebuyWhen': 'busted', 'tournament.rebuyUntilLevel': 9, 'tournament.rebuyChips': 2222, 'tournament.rebuyCost': 70, 'tournament.addonEnabled': true, 'tournament.addonMode': 'window', 'tournament.addonFromLevel': 1, 'tournament.addonUntilLevel': 9, 'tournament.addonChips': 777, 'tournament.addonCost': 55, 'tournament.reentryEnabled': true, 'tournament.reentryMax': 2, 'tournament.lateRegLevels': 9, 'tournament.startingStack': 1500, 'tournament.buyIn': 100 });

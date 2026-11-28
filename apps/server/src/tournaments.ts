@@ -147,6 +147,9 @@ export function tournamentChatText(e: TournamentEvent): string | null {
       return t('chat.sys.tReentry', { nick: e.name, chips: e.chips });
     case 'finishFailed':
       return t('chat.sys.tFinishFailed');
+    // Internal signal for head bounties; the chat already reports the knockout and the elimination.
+    case 'busted':
+      return null;
   }
 }
 
@@ -487,6 +490,7 @@ export class TournamentManager {
       rebuyOpen,
       winnerId: st.results?.[0]?.userId ?? null,
       headBounty: !!s['tournament.headBounty'],
+      secondChance: !!s['tournament.rebuyEnabled'] || !!s['tournament.reentryEnabled'],
     };
   }
 

@@ -148,6 +148,8 @@ export type TournamentEvent =
   | { type: 'rebuy'; userId: string; name: string; chips: number; cost: number }
   | { type: 'addon'; userId: string; name: string; chips: number; cost: number }
   | { type: 'reentry'; userId: string; name: string; chips: number; cost: number }
+  /** A player lost all chips (every time, also when a rebuy or re-entry follows); `by` = who took them. */
+  | { type: 'busted'; userId: string; by: { userId: string; weight: number; equity?: number | null }[] }
   | { type: 'eliminated'; userId: string; name: string; remaining: number; by: { userId: string; weight: number; equity?: number | null }[] }
   | { type: 'bubble' }
   /** Výplaty se nepodařilo dokončit; turnaj zůstává běžící a čeká na opakování. */
@@ -903,6 +905,7 @@ export class Tournament {
       for (const b of ordered) {
         this.noteKillers(b.userId, e.hand ?? []);
         this.knockout(b.userId, e.hand ?? []);
+        this.deps.onEvent?.({ type: 'busted', userId: b.userId, by: this.rec(b.userId)?.lastKillers ?? [] });
         this.onBust(b.userId);
       }
       this.checkFinish();
@@ -1091,7 +1094,12 @@ export class Tournament {
     if (p.status !== 'playing' && p.status !== 'deciding') return false;
     if (busted || p.status === 'deciding') return true;
     if (s['tournament.rebuyWhen'] === 'busted') return false;
-    const chips = this.table?.chipsOf(p.userId) ?? 0;
+    // Rebuy "during play" is judged by the chips the table has shown so far: while an all-in is still being run out it is
+    // the stack the player took into the hand, so neither the offer nor a refusal gives the result away early.
+    const chips = this.shownChips(p.userId);
+    // Lost everything, bust not processed yet (it happens at the hand boundary): no rebuy in that gap. It would cancel the
+    // bust, and whoever knocked the player out would get no bounty. The rebuy is offered right after the bust instead.
+    if (chips === 0) return false;
     return chips <= (num(s, 'tournament.rebuyBelowChips') || num(s, 'tournament.startingStack'));
   }
 

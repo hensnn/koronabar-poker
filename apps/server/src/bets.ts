@@ -25,7 +25,13 @@ export interface BetFacts extends TournamentFacts {
   winnerId: string | null;
   /** Povolil turnaj odměny na hlavu (nastavení turnaje)? */
   headBounty: boolean;
+  /** Může hráč po vypadnutí pokračovat (rebuy nebo nový vstup)? Jen pak má volba podmínky výplaty odměny na hlavu smysl. */
+  secondChance: boolean;
 }
+
+/** Kdy se odměna na hlavu vyplatí: při definitivním vyřazení, nebo při každém vypadnutí (i když si hráč koupí rebuy). */
+export const BOUNTY_CONDITIONS = ['eliminated', 'bust'] as const;
+export type BountyCondition = (typeof BOUNTY_CONDITIONS)[number];
 
 interface Deps {
   db: Db;
@@ -438,7 +444,7 @@ export class HeadBountyService {
     return this.deps.settings();
   }
 
-  post(userId: string, tournamentId: string, targetId: string, amount: number, meta: Meta = {}): Promise<{ id: string }> {
+  post(userId: string, tournamentId: string, targetId: string, amount: number, meta: Meta = {}, opts: { condition?: BountyCondition } = {}): Promise<{ id: string }> {
     return this.serial.run(async () => {
       const s = this.s();
       if (!s['headBounty.enabled']) throw new BetError('DISABLED');
@@ -452,12 +458,16 @@ export class HeadBountyService {
       if (!Number.isInteger(amount) || amount < Number(s['headBounty.min']) || amount > Number(s['headBounty.max'])) throw new BetError('INVALID', { field: 'amount', min: Number(s['headBounty.min']), max: Number(s['headBounty.max']) });
       const mine = await this.deps.db.select({ id: schema.headBounties.id }).from(schema.headBounties).where(and(eq(schema.headBounties.tournamentId, tournamentId), eq(schema.headBounties.posterId, userId), inArray(schema.headBounties.status, ['open', 'pendingWinner'])));
       if (mine.length >= Number(s['headBounty.maxPerPoster'])) throw new BetError('LIMIT', { max: Number(s['headBounty.maxPerPoster']) });
+      // Bez volby platí výchozí podmínka z nastavení; v turnaji bez rebuy a nového vstupu je vypadnutí totéž co vyřazení.
+      const fallback = String(s['headBounty.defaultCondition']);
+      const condition: BountyCondition = opts.condition ?? (fallback === 'bust' ? 'bust' : 'eliminated');
+      if (!BOUNTY_CONDITIONS.includes(condition)) throw new BetError('INVALID', { field: 'condition' });
       const id = crypto.randomUUID();
       pay(this.deps.ledger, () =>
         this.deps.ledger.post({ kind: 'head_bounty_post', idempotencyKey: `hb:${id}:post`, gameId: tournamentId, createdBy: userId, entries: [{ account: accounts.wallet(userId), amount: -amount }, { account: accounts.escrow(`hb:${id}`), amount }], note: 'odměna na hlavu' }),
       );
-      await this.deps.db.insert(schema.headBounties).values({ id, tournamentId, targetId, posterId: userId, amount });
-      await this.deps.audit.log({ actorId: userId, action: 'hlava.vypsat', targetType: 'head_bounty', targetId: id, after: { tournamentId, targetId, amount }, ...meta });
+      await this.deps.db.insert(schema.headBounties).values({ id, tournamentId, targetId, posterId: userId, amount, condition });
+      await this.deps.audit.log({ actorId: userId, action: 'hlava.vypsat', targetType: 'head_bounty', targetId: id, after: { tournamentId, targetId, amount, condition }, ...meta });
       this.addWanted(tournamentId, targetId, amount);
       this.deps.onWallet?.(userId);
       this.deps.onChanged?.(tournamentId);
@@ -508,18 +518,41 @@ export class HeadBountyService {
     return out;
   }
 
-  /** Hráč vypadl: odměny na jeho hlavu dostane ten, kdo ho vyřadil. */
+  /** Vyplatí odměnu těm, kdo hráče porazili (víc jich dělí podle váhy). */
+  private async payKillers(b: Bounty, valid: { userId: string; weight: number }[]): Promise<void> {
+    const shares = distribute(b.amount, valid.map((k) => k.weight));
+    const paid = valid.map((k, i) => ({ userId: k.userId, amount: shares[i]! })).filter((x) => x.amount > 0);
+    await this.move(b, paid.map((x) => ({ account: accounts.wallet(x.userId), userId: x.userId, amount: x.amount })), 'head_bounty_payout', 'paid', paid);
+    for (const x of paid) notifySafe(this.deps, x.userId, 'headBountyPaid', { amount: x.amount }, `/turnaj/${b.tournamentId}`);
+    await this.claimed(b, paid);
+  }
+
+  /**
+   * Hráč přišel o všechny žetony (může ještě koupit rebuy nebo nový vstup): vyplatí se odměny, které zadavatel vypsal
+   * „při každém vypadnutí“. Odměny „až při vyřazení“ čekají dál. Když vypadnutí nikdo nezpůsobil, odměna zůstává vypsaná
+   * (hráč může hrát dál); definitivní vyřazení ji pak vyřeší podle nastavení.
+   */
+  onBust(tournamentId: string, victimId: string, killers: { userId: string; weight: number }[]): Promise<void> {
+    return this.serial.run(async () => {
+      const valid = killers.filter((k) => k.userId !== victimId);
+      if (valid.length === 0) return;
+      const list = (await this.open(tournamentId, ['open'], victimId)).filter((b) => b.condition === 'bust');
+      for (const b of list) await this.payKillers(b, valid);
+      if (list.length) {
+        await this.refreshWanted(tournamentId);
+        this.deps.onChanged?.(tournamentId);
+      }
+    });
+  }
+
+  /** Hráč je z turnaje definitivně venku: všechny zbylé odměny na jeho hlavu dostane ten, kdo ho vyřadil. */
   onEliminated(tournamentId: string, victimId: string, killers: { userId: string; weight: number }[]): Promise<void> {
     return this.serial.run(async () => {
       const list = await this.open(tournamentId, ['open'], victimId);
       const valid = killers.filter((k) => k.userId !== victimId);
       for (const b of list) {
         if (valid.length > 0) {
-          const shares = distribute(b.amount, valid.map((k) => k.weight));
-          const paid = valid.map((k, i) => ({ userId: k.userId, amount: shares[i]! })).filter((x) => x.amount > 0);
-          await this.move(b, paid.map((x) => ({ account: accounts.wallet(x.userId), userId: x.userId, amount: x.amount })), 'head_bounty_payout', 'paid', paid);
-          for (const x of paid) notifySafe(this.deps, x.userId, 'headBountyPaid', { amount: x.amount }, `/turnaj/${tournamentId}`);
-          await this.claimed(b, paid);
+          await this.payKillers(b, valid);
         } else {
           const rule = String(this.s()['headBounty.noKiller']);
           if (rule === 'house') await this.toHouse(b);
@@ -570,10 +603,12 @@ export class HeadBountyService {
     return {
       enabled: !!s['headBounty.enabled'] && (this.deps.facts(tournamentId)?.headBounty ?? true),
       limits: { min: Number(s['headBounty.min']), max: Number(s['headBounty.max']), maxPerPoster: Number(s['headBounty.maxPerPoster']) },
+      /** Podmínka výplaty: nabízí se volba (turnaj s rebuy nebo novým vstupem) a co je předvolené. */
+      conditions: { choice: this.deps.facts(tournamentId)?.secondChance ?? false, default: String(s['headBounty.defaultCondition']) === 'bust' ? 'bust' : 'eliminated' },
       /** Co se stane s nevyplacenou odměnou, když cílový hráč turnaj přežije (return = zadavateli, house = dům, winner = vítěz). */
       survivedRule: String(s['headBounty.survived']),
       canCancel: !!viewerId && this.canCancel(viewerId),
-      bounties: rows.map((r) => ({ id: r.id, target: { userId: r.targetId, nickname: nicks.get(r.targetId) ?? '' }, poster: { userId: r.posterId, nickname: nicks.get(r.posterId) ?? '' }, amount: r.amount, status: r.status, paidTo: r.paidTo })),
+      bounties: rows.map((r) => ({ id: r.id, target: { userId: r.targetId, nickname: nicks.get(r.targetId) ?? '' }, poster: { userId: r.posterId, nickname: nicks.get(r.posterId) ?? '' }, amount: r.amount, status: r.status, condition: r.condition, paidTo: r.paidTo })),
     };
   }
 
