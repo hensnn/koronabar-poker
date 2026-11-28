@@ -894,6 +894,14 @@ const ui: SettingDef[] = [
   bool('ui.sfxWarning', { category: 'ui', mutability: A, scopes: USER }, true),
   bool('ui.sfxWin', { category: 'ui', mutability: A, scopes: USER }, true),
   bool('ui.sfxEvents', { category: 'ui', mutability: A, scopes: USER }, true),
+  // Tournament clock widget at the table: which pieces of information it shows (each one switchable by the player).
+  bool('ui.clockShowWallTime', { category: 'ui', mutability: A, scopes: USER }, true),
+  bool('ui.clockShowElapsed', { category: 'ui', mutability: A, scopes: USER }, true),
+  bool('ui.clockShowBlinds', { category: 'ui', mutability: A, scopes: USER }, true),
+  bool('ui.clockShowNextLevel', { category: 'ui', mutability: A, scopes: USER }, true),
+  bool('ui.clockShowNextBreak', { category: 'ui', mutability: A, scopes: USER }, true),
+  bool('ui.clockShowPlayers', { category: 'ui', mutability: A, scopes: USER }, true),
+  bool('ui.clockShowTimeBank', { category: 'ui', mutability: A, scopes: USER }, true),
   // Sound when the chip leader's crown or the bounty hunter's net moves to another player.
   bool('ui.sfxStatus', { category: 'ui', mutability: A, scopes: USER }, true),
   // How many one-tap sound emotes (favourites first, then the most recently used) the quick row at the table shows.

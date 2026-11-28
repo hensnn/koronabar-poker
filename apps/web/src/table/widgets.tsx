@@ -8,7 +8,7 @@ import { saveUserSetting, useSettings } from '../settings';
 import { type TournamentInfo, AddonOfferDialog, RebuyDecisionDialog, BountiesBody, InfoBody, useTournamentInfo } from './InfoCard';
 import { defaultLayout, parseLayout, WIDGET_IDS, type Layout, type WidgetId } from './layout';
 import { formatAmount } from './format';
-import { ClockWidget, mmss } from './TablePanel';
+import { ClockWidget, mmss, WallClockRow } from './TablePanel';
 import { InfoSlot } from './mobile-ui';
 import { BestHand } from './BestHand';
 import { useActionLog } from './actions-feed';
@@ -115,6 +115,7 @@ export function TableWidgetsProvider({ view, tableId, inBb, chat, children }: { 
       ) : (
         info && (
           <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5">
+            <WallClockRow />
             <dt className="text-muted">{t('table.widget.blinds')}</dt>
             <dd className="font-mono">
               {info.smallBlind}/{info.bigBlind}

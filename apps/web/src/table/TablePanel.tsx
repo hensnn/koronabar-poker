@@ -10,6 +10,7 @@ import { formatAmount } from './format';
 import { useMobileLayout } from './mobile';
 import { PLAN_OPTIONS, autoPrefKeys, cardPrefKeys, currentCallAmount, offeredPlans, planCallAmount, planFor, planTarget, setPlan, usePlan, type Plan } from './plan';
 import { tournamentWaitLines, type TournamentInfo } from './InfoCard';
+import { CLOCK_ROWS, clockRowsOn, elapsedMs, hms, wallTime } from './clock-rows';
 
 interface Clock {
   paused: boolean;
@@ -25,6 +26,10 @@ interface Clock {
   players: number;
   name?: string;
   standings?: { userId: string; place: number; status: string }[];
+  /** Kdy turnaj začal a skončil a čas serveru v okamžiku odpovědi (pro celkový čas hry). */
+  startedAt?: number | null;
+  finishedAt?: number | null;
+  serverTime?: number;
 }
 
 export const mmss = (ms: number) => {
@@ -105,10 +110,29 @@ export function ClockWidget({ tournamentId, timeBank }: { tournamentId: string; 
       off();
     };
   }, [load, tournamentId]);
+  const rows = clockRowsOn(useSettings().values);
   if (!c) return <p className="text-muted">{t('app.loading')}</p>;
   const remaining = c.clockMs !== null ? (c.paused ? c.clockMs : c.clockMs - (now - c.fetchedAt)) : null;
+  const elapsed = elapsedMs(c.startedAt, c.finishedAt, (c.serverTime ?? c.fetchedAt) + (now - c.fetchedAt));
   return (
     <div className="flex flex-col gap-1">
+      {(rows.wallTime || (rows.elapsed && elapsed !== null)) && (
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+          {rows.wallTime && (
+            <span title={t('table.clock.wallTime')}>
+              <span aria-hidden>🕒 </span>
+              <span className="sr-only">{t('table.clock.wallTime')}: </span>
+              <span className="font-mono font-semibold">{wallTime(now)}</span>
+            </span>
+          )}
+          {rows.elapsed && elapsed !== null && (
+            <span title={t('table.clock.elapsedHelp')}>
+              <span className="text-muted">{t('table.clock.elapsed')}: </span>
+              <span className="font-mono font-semibold">{hms(elapsed)}</span>
+            </span>
+          )}
+        </div>
+      )}
       {c.onBreak && (
         <div role="status" className="rounded-md bg-warning px-2 py-1 text-center text-lg font-bold text-on-act">
           ☕ {t('tournament.breakBanner')}
@@ -122,9 +146,9 @@ export function ClockWidget({ tournamentId, timeBank }: { tournamentId: string; 
           </span>
         )}
       </div>
-      <div className={`font-mono text-lg ${c.onBreak ? 'text-muted' : ''}`}>{blinds(c.level)}</div>
+      {rows.blinds && <div className={`font-mono text-lg ${c.onBreak ? 'text-muted' : ''}`}>{blinds(c.level)}</div>}
       {c.paused && <span className="text-muted">{t('tournament.paused')}</span>}
-      {c.nextBreak && !c.onBreak && (
+      {rows.nextBreak && c.nextBreak && !c.onBreak && (
         <div role="status" className={`rounded-md border-2 border-warning px-2 py-1 text-sm font-semibold ${c.nextBreak.levelsLeft <= 1 ? 'bg-warning text-on-act' : 'bg-raised'}`}>
           {c.nextBreak.inMs !== null
             ? t('tournament.nextBreak.time', {
@@ -134,20 +158,61 @@ export function ClockWidget({ tournamentId, timeBank }: { tournamentId: string; 
             : t('tournament.nextBreak.hands', { hands: c.nextBreak.handsLeft ?? 0, min: c.nextBreak.minutes })}
         </div>
       )}
-      {c.nextLevel && (
+      {(rows.nextLevel || c.onBreak) && c.nextLevel && (
         <div className={c.onBreak ? 'rounded-md border border-warning px-2 py-1 text-base font-semibold' : 'text-xs text-muted'}>
           {t('tournament.nextLevelN', { n: c.levelNumber + 1 })}: <span className="font-mono">{blinds(c.nextLevel)}</span>
         </div>
       )}
-      <div className="text-xs text-muted">
-        {c.alive}/{c.players}
-      </div>
-      {timeBank !== undefined && (
+      {rows.players && (
+        <div className="text-xs text-muted" title={t('table.clock.playersHelp')}>
+          {c.alive}/{c.players}
+        </div>
+      )}
+      {rows.timeBank && timeBank !== undefined && (
         <div className="text-sm" title={t('table.widget.timeBankHelp')}>
           ⏱ {t('table.widget.timeBank')}: <span className="font-mono font-semibold">{mmss(timeBank * 1000)}</span>
         </div>
       )}
+      <ClockRowPrefs />
     </div>
+  );
+}
+
+/** Co má widget Hodiny turnaje ukazovat: přepínače jednotlivých údajů (osobní nastavení, platí u všech stolů). */
+export function ClockRowPrefs() {
+  const values = useSettings().values;
+  return (
+    <details className="text-xs">
+      <summary className="cursor-pointer text-muted" title={t('table.clock.prefsHelp')}>
+        ⚙ {t('table.clock.prefs')}
+      </summary>
+      <div className="mt-1 flex flex-col gap-1">
+        {CLOCK_ROWS.map((r) => (
+          <label key={r.id} className="flex items-center gap-2">
+            <input type="checkbox" role="switch" checked={values[r.setting] !== false} onChange={(e) => void saveUserSetting(r.setting, e.target.checked).catch(() => undefined)} />
+            <span>{t(`settings.${r.setting}.label`)}</span>
+          </label>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+/** Čas na hodinách zařízení pro widget stolu u cash hry (v turnaji ho ukazují hodiny turnaje); řídí ho stejné nastavení. */
+export function WallClockRow() {
+  const on = useSettings().values['ui.clockShowWallTime'] !== false;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!on) return;
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [on]);
+  if (!on) return null;
+  return (
+    <>
+      <dt className="text-muted">{t('table.clock.wallTime')}</dt>
+      <dd className="font-mono">{wallTime(now)}</dd>
+    </>
   );
 }
 
