@@ -78,6 +78,26 @@ async function playOut(s: { server: Server; clock: FakeClock }, id: string, seed
 }
 
 describe('turnaje na serveru', { timeout: 120_000 }, () => {
+  it('chat turnaje před startem: zapsaný hráč píše i bez chatu přihlížejících, nezapsaný jen čte', async () => {
+    const s = await start();
+    const org = await s.user('organizator');
+    const [inside, outside] = [await s.user(), await s.user()];
+    const { id } = await s.server.tournaments.create(org, { name: 'S chatem', templateId: 'tour-turbo', settings: SETTINGS });
+    await s.server.tournaments.register(inside, id);
+    await s.server.settings.set(s.admin, 'global', '', 'chat.spectatorChat', false);
+    await new Promise((r) => setTimeout(r, 50));
+    const channelId = (await s.server.chat.channelIdByKey('table:' + id))!;
+    expect(channelId).toBeTruthy();
+    expect(await s.server.chat.canWrite(inside, channelId)).toBe(true);
+    expect(await s.server.chat.canWrite(outside, channelId)).toBe(false);
+    await s.server.chat.send(inside, channelId, 'těším se');
+    // both see the message, the one who is not registered only reads
+    expect((await s.server.chat.history(outside, channelId)).some((m) => m.body === 'těším se')).toBe(true);
+    // after unregistering the right to write is gone again
+    await s.server.tournaments.unregister(inside, id);
+    expect(await s.server.chat.canWrite(inside, channelId)).toBe(false);
+  });
+
   it('oprávnění: běžný hráč turnaj nezaloží, organizátor ano (s limitem buy-inu), spouští jen vlastník', async () => {
     const s = await start();
     const player = await s.user();

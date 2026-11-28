@@ -9,6 +9,9 @@ import { Badge, Button, Card, DataTable, Fold, Notice, Spinner, Tabs, Td } from 
 import { DealPanel } from './deal';
 import { SummaryTable, type TournamentSummary } from './tournament-result';
 import { ShareToChat } from './chat-extras';
+import { ChatPanel } from './chat';
+import { loadChannels, useChatStore } from '../chat-store';
+import { useSettings } from '../settings';
 import { CalendarPanel, fmtDate, PlansPanel, ScheduleDialog, SeriesPanel } from './planning';
 import { CreateDialog, EditDialog, type Template } from './lobby';
 import { MoneyPreview, StructureEditor, TournamentBasics } from './structure-editor';
@@ -316,6 +319,25 @@ function PayoutEditor({ values, set }: { values: SettingValues; set: (k: string,
 
 // ---------- detail turnaje ----------
 
+/**
+ * Small chat of the tournament before it starts (the same channel the tournament tables use later).
+ * Deliberately minimal: messages, a text field and sound emotes.
+ */
+function LobbyChat({ tournamentId }: { tournamentId: string }) {
+  const store = useChatStore();
+  const settings = useSettings();
+  useEffect(() => {
+    void loadChannels().catch(() => undefined);
+  }, [tournamentId]);
+  const channel = store.channels.find((c) => c.key === `table:${tournamentId}`);
+  if (!channel) return null;
+  return (
+    <Card title={t('tournament.lobbyChat')}>
+      <ChatPanel channel={channel} compact lobby listHeight={Number(settings.values['ui.tableChatHeight'])} />
+    </Card>
+  );
+}
+
 export function TournamentPage({ id }: { id: string }) {
   const { me } = useSession();
   const features = useFeatures();
@@ -473,6 +495,7 @@ export function TournamentPage({ id }: { id: string }) {
       </div>
       {view.status === 'registering' && view.players < view.minPlayers && <Notice>{t('tournament.needPlayers', { min: view.minPlayers })}</Notice>}
       {Object.keys(view.pending).length > 0 && <Notice>{t('lobby.pending', { keys: Object.keys(view.pending).join(', ') })}</Notice>}
+      {view.status === 'registering' && features.chat && <LobbyChat tournamentId={view.id} />}
 
       {view.live?.director && (
         <LiveDirectorPanel

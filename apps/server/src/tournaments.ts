@@ -437,9 +437,12 @@ export class TournamentManager {
     return undefined;
   }
 
-  /** Hraje hráč ještě v turnaji? (Přístup do chatu turnaje i bez rozehraného stolu.) */
+  /**
+   * Je hráč v turnaji (zapsaný před startem, nebo ještě hraje)? Přístup do chatu turnaje i bez rozehraného stolu:
+   * zapsaní hráči si píšou už před zahájením.
+   */
   isPlaying(id: string, userId: string): boolean {
-    return !!this.tours.get(id)?.state().players.some((p) => p.userId === userId && (p.status === 'playing' || p.status === 'deciding'));
+    return !!this.tours.get(id)?.state().players.some((p) => p.userId === userId && p.status !== 'out');
   }
 
   /** Stůl hráče v turnaji (pro odkaz „Můj stůl“). */

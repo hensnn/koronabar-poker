@@ -170,7 +170,7 @@ export function ChatPage() {
 }
 
 /** Panel jednoho kanálu: zprávy a pole pro psaní. Používá ho stránka chatu i okno u stolu. */
-export function ChatPanel({ channel, compact, fill, listHeight }: { channel: Channel; compact?: boolean; /** Vyplní výšku rodiče (celoobrazovkový chat u stolu). */ fill?: boolean; /** Pevná výška seznamu zpráv v okně u stolu. */ listHeight?: number }) {
+export function ChatPanel({ channel, compact, fill, listHeight, lobby }: { channel: Channel; compact?: boolean; /** Vyplní výšku rodiče (celoobrazovkový chat u stolu). */ fill?: boolean; /** Pevná výška seznamu zpráv v okně u stolu. */ listHeight?: number; /** Small chat of a tournament before it starts: just messages, a text field and sound emotes (no filters, no pictures). */ lobby?: boolean }) {
   const store = useChatStore();
   const { me } = useSession();
   const settings = useSettings();
@@ -252,7 +252,7 @@ export function ChatPanel({ channel, compact, fill, listHeight }: { channel: Cha
   // U stolu jde skrýt zprávy o hře (systémové) a zprávy hráčů; volba je osobní a synchronizuje se.
   const showSystem = settings.values['chat.showSystemAtTable'] !== false;
   const showPlayers = settings.values['chat.showPlayersAtTable'] !== false;
-  const shown = compact ? messages.filter((m) => (m.system ? showSystem : showPlayers)) : messages;
+  const shown = compact && !lobby ? messages.filter((m) => (m.system ? showSystem : showPlayers)) : messages;
   const toggle = (key: string, value: boolean) => void saveUserSetting(key, value).catch((e: unknown) => setError(errMsg(e)));
   /** One message; `root` is the question when the message is drawn as a reply inside its thread. */
   const item = (m: Message, root: Message | null) => (
@@ -356,7 +356,7 @@ export function ChatPanel({ channel, compact, fill, listHeight }: { channel: Cha
   );
   return (
     <div className={`flex flex-col ${compact ? 'gap-1 text-sm' : 'gap-2'} ${fill ? 'h-full min-h-0' : ''}`}>
-      {compact && (
+      {compact && !lobby && (
         <div className="flex items-center gap-1 text-xs">
           <button className={`rounded-sm border px-2 ${showSystem ? 'border-primary bg-primary text-on-primary' : 'border-line bg-surface text-muted'}`} aria-pressed={showSystem} onClick={() => toggle('chat.showSystemAtTable', !showSystem)}>
             {t('chat.filterGame')}
@@ -460,6 +460,7 @@ export function ChatPanel({ channel, compact, fill, listHeight }: { channel: Cha
           }}
         />
         <div className={compact ? 'flex items-center gap-1' : 'contents'}>
+        {!lobby && (
         <label className={`cursor-pointer border border-line bg-surface ${compact ? 'rounded-sm px-2 text-sm leading-6' : 'rounded-md px-3 py-1'}`} title={t('chat.attachImage')}>
           <span aria-hidden>🖼</span>
           <span className="sr-only">{t('chat.attachImage')}</span>
@@ -480,6 +481,7 @@ export function ChatPanel({ channel, compact, fill, listHeight }: { channel: Cha
             }}
           />
         </label>
+        )}
         <SoundPalette target={{ kind: 'channel', id: channel.id }} small={compact} />
         {compact ? (
           <button className="ml-auto rounded-sm border border-primary bg-primary px-3 text-sm font-medium leading-6 text-on-primary" onClick={() => void submit()}>

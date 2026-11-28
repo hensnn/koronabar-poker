@@ -2146,6 +2146,7 @@ export const csTournament: Record<string, string> = {
   'tournament.confirmCancel': 'Opravdu zrušit turnaj? Všem se vrátí buy-iny, rebuy, add-ony i poplatky.',
   'tournament.cancel': 'Zrušit turnaj',
   'tournament.needPlayers': 'Minimální počet hráčů pro spuštění: {min}.',
+  'tournament.lobbyChat': 'Chat před turnajem',
   'tournament.info': 'Informace',
   'tournament.playersLabel': 'Hráči',
   'tournament.prizePool': 'Prize pool',

@@ -86,10 +86,25 @@ export async function loadChannels(): Promise<void> {
   set({ channels });
 }
 
+/**
+ * Messages that arrived over the socket while the history was being fetched and are newer than everything
+ * the fetch returned. Without them a message sent right after opening the channel would vanish again.
+ */
+export const arrivedSince = (known: Message[] | undefined, rows: Message[], threads: boolean): Message[] => {
+  const newest = rows.at(-1)?.id ?? 0;
+  return (known ?? []).filter((m) => m.id > newest && !(threads && m.threadId));
+};
+
+/** Puts a message into the main line of its channel when the channel is loaded and does not hold it yet. */
+const appendToLine = (m: Message): void => {
+  const known = state.messages[m.channelId];
+  if (known && !known.some((x) => x.id === m.id)) set({ messages: { ...state.messages, [m.channelId]: [...known, m].sort((a, b) => a.id - b.id) } });
+};
+
 /** Loads a channel (or its older part). With `threads` the main line comes without replies and with thread summaries. */
 export async function openChannel(id: string, before?: number, threads = false): Promise<void> {
   const rows = await unwrap<Message[]>(send('chat:history', { channelId: id, before, limit: 50, threads }));
-  const prev = before ? (state.messages[id] ?? []) : [];
+  const prev = before ? (state.messages[id] ?? []) : arrivedSince(state.messages[id], rows, threads);
   // replies that came while the user was away mark their threads as new
   const fresh = { ...state.fresh };
   for (const r of rows) if (r.thread && r.thread.unread > 0) fresh[r.id] = r.thread.unread;
@@ -124,7 +139,13 @@ export async function markRead(channelId: string, upTo: number): Promise<void> {
   await send('chat:read', { channelId, upTo });
 }
 
-export const sendMessage = (channelId: string, body: string, replyTo?: number | null, image?: string | null) => unwrap<Message>(send('chat:send', { channelId, body, replyTo: replyTo ?? null, image: image ?? null }));
+export const sendMessage = async (channelId: string, body: string, replyTo?: number | null, image?: string | null): Promise<Message> => {
+  const m = await unwrap<Message>(send('chat:send', { channelId, body, replyTo: replyTo ?? null, image: image ?? null }));
+  // The author sees the message from the server's answer and does not depend on the broadcast reaching this
+  // connection. A reply in a channel with threads is left to the broadcast, which also updates the summary.
+  if (m && !(m.threadId && state.threaded[m.channelId])) appendToLine(m);
+  return m;
+};
 export const setNotifyMuted = async (channelId: string, on: boolean) => {
   await unwrap<void>(send('chat:notify-mute', { channelId, on }));
   await loadChannels();
@@ -173,7 +194,7 @@ onSocket<Message>('chat:message', (m) => {
         fresh: { ...state.fresh, [root]: (state.fresh[root] ?? 0) + 1 },
       });
     }
-  } else if (known && !known.some((x) => x.id === m.id)) set({ messages: { ...state.messages, [m.channelId]: [...known, m] } });
+  } else appendToLine(m);
   const isActive = state.active === m.channelId;
   set({ channels: state.channels.map((c) => (c.id === m.channelId ? { ...c, lastMessageId: m.id, unread: isActive ? 0 : c.unread + 1 } : c)) });
   if (isActive) void markRead(m.channelId, m.id);

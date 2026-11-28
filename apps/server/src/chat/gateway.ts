@@ -72,8 +72,19 @@ export function registerChatSocket(socket: Socket, ctx: ChatSocketCtx) {
     });
   }
 
-  handle('chat:channels', () => chat.listChannels(user.userId));
-  handle('chat:history', (m) => chat.history(user.userId, m.channelId, { before: m.before, limit: m.limit, threads: m.threads }));
+  // A channel may be created (a new table, a tournament) or become readable after this socket connected.
+  // Whoever lists or opens it joins its room here, or no message would reach them, their own included.
+  // Delivery still checks the right to read for every message, so joining a room grants nothing by itself.
+  handle('chat:channels', async () => {
+    const list = await chat.listChannels(user.userId);
+    for (const c of list) socket.join(room(c.id));
+    return list;
+  });
+  handle('chat:history', async (m) => {
+    const rows = await chat.history(user.userId, m.channelId, { before: m.before, limit: m.limit, threads: m.threads });
+    socket.join(room(m.channelId));
+    return rows;
+  });
   handle('chat:thread', (m) => chat.thread(user.userId, m.messageId));
   handle('chat:send', (m) => chat.send(user.userId, m.channelId, m.body, { replyTo: m.replyTo ?? null, image: m.image ?? null }));
   handle('chat:notify-mute', (m) => chat.setNotifyMuted(user.userId, m.channelId, m.on));

@@ -151,4 +151,28 @@ describe('chat přes Socket.IO', () => {
     expect(perB.some((c) => c.kind === 'table')).toBe(true);
     expect((await call(sb, 'chat:send', { channelId: table.id, body: 'hodně štěstí' })).ok).toBe(true);
   });
+
+  it('kanál stolu vzniklý až po připojení: autor i soupeř zprávu dostanou hned, bez nového připojení', async () => {
+    const { server, url } = await start();
+    const [a, b] = [await player(server, 'Alice'), await player(server, 'Bob')];
+    // both are connected before the table channel exists
+    const sa = await client(url, a.cookie);
+    const sb = await client(url, b.cookie);
+    const [admin] = server.perms.mainAdminIds();
+    const { id: tableId } = await server.tables.createTable(admin!, { name: 'Nový stůl', templateId: 'cash-klasika' });
+    await new Promise((r) => setTimeout(r, 100));
+    // the table screen lists the channels and opens the history, exactly like the client does
+    const table = ((await call(sa, 'chat:channels')).data as { id: string; key: string }[]).find((c) => c.key === `table:${tableId}`)!;
+    expect(table).toBeTruthy();
+    await call(sa, 'chat:history', { channelId: table.id });
+    await call(sb, 'chat:channels');
+    const sent = await call(sa, 'chat:send', { channelId: table.id, body: 'ahoj od Alice' });
+    expect(sent.ok).toBe(true);
+    expect(sent.data).toMatchObject({ body: 'ahoj od Alice', userId: a.userId });
+    const mine = (s: TestSocket) => events(s, 'chat:message').filter((m: { body: string }) => m.body === 'ahoj od Alice');
+    await until(() => mine(sa).length === 1 && mine(sb).length === 1);
+    // and the history holds it for the author as well
+    const hist = (await call(sa, 'chat:history', { channelId: table.id })).data as { body: string; userId: string | null }[];
+    expect(hist.some((m) => m.body === 'ahoj od Alice' && m.userId === a.userId)).toBe(true);
+  });
 });
