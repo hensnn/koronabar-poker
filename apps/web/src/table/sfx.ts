@@ -6,7 +6,7 @@ import { resolveFor, useSettings } from '../settings';
  * Zvuky hry u stolu (rozdání, žetony, tah, upozornění na čas, výhra). Jsou syntetizované v prohlížeči, takže
  * nepotřebují žádné soubory, a každý jde zvlášť vypnout v osobním nastavení.
  */
-export type Sfx = 'newHand' | 'dealCard' | 'flip' | 'chip' | 'check' | 'fold' | 'allIn' | 'turn' | 'timeBank' | 'win' | 'winMe' | 'rebuy' | 'addon' | 'knockout' | 'level' | 'bubble';
+export type Sfx = 'newHand' | 'dealCard' | 'flip' | 'chip' | 'check' | 'fold' | 'allIn' | 'turn' | 'timeBank' | 'win' | 'winMe' | 'rebuy' | 'addon' | 'knockout' | 'level' | 'bubble' | 'crown' | 'net';
 
 /** Zvuky u stolu včetně upozornění na čas (první a poslední vteřiny tahu). */
 export type SfxName = Sfx | 'warning' | 'finalWarning';
@@ -79,6 +79,9 @@ const DEF: Record<SfxName, { tones?: Tone[]; noise?: Noise; noises?: Noise[] }> 
   knockout: { tones: [{ f: 160, to: 70, at: 0, len: 0.35, gain: 0.5, type: 'sine' }], noise: { at: 0, len: 0.12, gain: 0.25, freq: 600 } },
   level: { tones: [{ f: 988, at: 0, len: 0.4, gain: 0.3, type: 'sine' }, { f: 1319, at: 0.12, len: 0.5, gain: 0.25, type: 'sine' }] },
   bubble: { tones: [{ f: 196, at: 0, len: 0.9, gain: 0.45, type: 'sine' }, { f: 392, at: 0, len: 0.7, gain: 0.2, type: 'sine' }] },
+  // Změna statusu u stolu: koruna chipleadera je krátká jasná fanfára, podběrák lovce bounty švihnutí a žbluňknutí.
+  crown: { tones: [{ f: 784, at: 0, len: 0.1, gain: 0.3, type: 'triangle' }, { f: 1047, at: 0.09, len: 0.1, gain: 0.3, type: 'triangle' }, { f: 1319, at: 0.18, len: 0.1, gain: 0.3, type: 'triangle' }, { f: 1568, at: 0.27, len: 0.45, gain: 0.32, type: 'triangle' }, { f: 3136, at: 0.27, len: 0.3, gain: 0.1, type: 'sine' }] },
+  net: { noises: Array.from({ length: 5 }, (_, i) => ({ at: i * 0.035, len: 0.06, gain: 0.2, freq: 900 + i * 500 })), tones: [{ f: 520, to: 180, at: 0.2, len: 0.16, gain: 0.45, type: 'sine' }, { f: 260, to: 420, at: 0.36, len: 0.1, gain: 0.25, type: 'sine' }] },
 };
 
 let ctx: AudioContext | null = null;
@@ -187,6 +190,8 @@ const SETTING: Record<SfxName, string> = {
   knockout: 'ui.sfxEvents',
   level: 'ui.sfxEvents',
   bubble: 'ui.sfxEvents',
+  crown: 'ui.sfxStatus',
+  net: 'ui.sfxStatus',
 };
 
 const VIBRATE: Partial<Record<SfxName, number[]>> = { turn: [120], warning: [80], finalWarning: [100, 60, 100], timeBank: [80, 60, 80] };
@@ -231,6 +236,24 @@ export function useTableSfx(view: TableView | undefined, clockOffset: number): v
     }, 250);
     return () => window.clearInterval(id);
   }, [myTurn, deadline, clockOffset]);
+}
+
+/**
+ * Má se při změně držitele statusu (koruna chipleadera, podběrák lovce bounty) ozvat zvuk? Ano, když status získá někdo
+ * jiný než dosud. Ne při prvním načtení (`prev` undefined: stav se teprve zjišťuje) ani když status nemá nikdo.
+ */
+export function statusSfxDue(prev: string | null | undefined, next: string | null): boolean {
+  return prev !== undefined && next !== null && next !== prev;
+}
+
+/** Zvukový doprovod změny statusu u stolu: `ready` říká, že údaje turnaje už dorazily (první stav se jen zapamatuje). */
+export function useStatusSfx(name: 'crown' | 'net', holderId: string | null, ready: boolean): void {
+  const prev = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!ready) return;
+    if (statusSfxDue(prev.current, holderId)) fireSfx(name);
+    prev.current = holderId;
+  }, [name, holderId, ready]);
 }
 
 /** Zvuk události mimo hook stolu (např. rebuy): respektuje zapnutí zvuků, hlasitost a zvuky událostí. */

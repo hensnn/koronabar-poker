@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useDialogTop } from './dialog-place';
+import { VOTE_ICON, voteRows, type VoteMark } from './run-it';
 import { createPortal } from 'react-dom';
 import { onSocket } from '../net';
 import { RankBadge } from '../progress-client';
@@ -27,7 +28,7 @@ import { Amount } from './Chips';
 import { amountInRange } from './amount';
 import { Countdown, TimerBar, useUrgent } from './TimerRing';
 import { useThemeToken } from '../theme/ThemeProvider';
-import { useTableSfx } from './sfx';
+import { useStatusSfx, useTableSfx } from './sfx';
 import { useActionBubbles, type Bubble } from './actions-feed';
 import { MobileMid } from './mobile-ui';
 import { avatarClasses, LookName, useLook, useMyTableLook } from '../cosmetics-client';
@@ -238,6 +239,9 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
   // Nejlepší bounty hunter turnaje (kdo zatím získal na bounty nejvíc) má u jména podběrák; jde vypnout stejně jako koruna.
   const netOn = useSettings().values['ui.bountyHunterNet'] !== false;
   const hunterId = netOn ? bountyHunterOf(tourInfo?.standings) : null;
+  // Zvukový doprovod, když korunu nebo podběrák získá jiný hráč (osobní nastavení „Zvuk změny statusu“).
+  useStatusSfx('crown', leaderId, !!tourInfo);
+  useStatusSfx('net', hunterId, !!tourInfo);
   const notices = useTableNotices(tableId);
   const waitInfo = useSettings().values['ui.tableWaitInfo'] !== false;
   const roomSize = useTableSize();
@@ -501,19 +505,25 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
         const silent = v.voters.filter((x) => x.vote === null).map((x) => nameOf(x.userId));
         const text = v.status === 'passed' ? t('table.runIt.resultYes', { times }) : against.length > 0 ? t('table.runIt.resultNo', { names: against.join(', ') }) : silent.length > 0 ? t('table.runIt.resultExpired', { names: silent.join(', ') }) : t('table.runIt.resultCancelled');
         return (
-          <div role="status" className={`pointer-events-none w-full max-w-sm rounded-md border-2 bg-surface p-3 text-center font-semibold shadow-lg ${v.status === 'passed' ? 'border-info' : 'border-warning'}`}>
-            {text}
+          <div role="status" className={`pointer-events-none flex w-full max-w-sm flex-col gap-1 rounded-md border-2 bg-surface p-3 shadow-lg ${v.status === 'passed' ? 'border-info' : 'border-warning'}`}>
+            <span className="text-center font-semibold">{text}</span>
+            <RunItVoters rows={voteRows(v.voters, false, view.seats)} />
           </div>
         );
       })()}
-      {mine && view.vote && view.vote.kind === 'runit' && view.vote.status === 'open' && runItPref === 'ask' && (
-        <div role="dialog" aria-label={t('table.runIt.title', { times: String((view.vote.payload as { times: number }).times) })} className="kd-choice pointer-events-auto flex w-full max-w-sm flex-col gap-2 rounded-md border-2 border-primary bg-surface p-3 shadow-lg">
-          <strong>{t('table.runIt.title', { times: String((view.vote.payload as { times: number }).times) })}</strong>
-          <p>{t('table.runIt.text', { times: String((view.vote.payload as { times: number }).times) })}</p>
-          <p className="text-sm text-muted">
-            {t('table.runIt.votes', { voted: view.vote.tally.voted, total: view.vote.tally.total })} · <Countdown deadline={view.vote.deadline} offset={clockOffset} />
-          </p>
-          {view.vote.canVote && (
+      {/* Okno hlasování vidí každý, kdo u stolu sedí: nahoře o co jde a kolik zbývá času, pod tím hlasující pod sebou se symbolem,
+          jak odpověděli. Tlačítka má jen ten, kdo hlasuje sám (bez automatické odpovědi). */}
+      {mine && view.vote && view.vote.kind === 'runit' && view.vote.status === 'open' && (runItPref === 'ask' || !view.vote.canVote || view.vote.myVote !== null) && (
+        <div role="dialog" aria-label={t('table.runIt.title', { times: String((view.vote.payload as { times: number }).times) })} title={t('table.runIt.hint')} className="kd-choice pointer-events-auto flex w-full max-w-sm flex-col gap-2 rounded-md border-2 border-primary bg-surface p-3 shadow-lg">
+          <div className="flex items-baseline justify-between gap-2">
+            <strong className="text-lg">{t('table.runIt.title', { times: String((view.vote.payload as { times: number }).times) })}</strong>
+            <span className="rounded-full bg-raised px-2 text-sm font-semibold">
+              ⏱ <Countdown deadline={view.vote.deadline} offset={clockOffset} />
+            </span>
+          </div>
+          <p className="text-sm">{t('table.runIt.text', { times: String((view.vote.payload as { times: number }).times) })}</p>
+          <RunItVoters rows={voteRows(view.vote.voters, true, view.seats)} meId={userId} />
+          {view.vote.canVote && runItPref === 'ask' && (
             <div className="flex gap-2">
               <button className={btnPrimary} disabled={view.vote.myVote === true} onClick={() => void run(table.vote(tableId, true))}>
                 {t('table.runIt.agree', { times: String((view.vote.payload as { times: number }).times) })}
@@ -523,7 +533,7 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
               </button>
             </div>
           )}
-          {view.vote.canVote && keysHint && <p className="text-xs text-muted">{t('table.keys.choice', { yes: t('table.runIt.agree', { times: String((view.vote.payload as { times: number }).times) }), no: t('table.runIt.disagree') })}</p>}
+          {view.vote.canVote && runItPref === 'ask' && keysHint && <p className="text-xs text-muted">{t('table.keys.choice', { yes: t('table.runIt.agree', { times: String((view.vote.payload as { times: number }).times) }), no: t('table.runIt.disagree') })}</p>}
         </div>
       )}
 
@@ -847,7 +857,7 @@ function Seat({
         )}
         {voteBadge && (
           <span role="status" className={`absolute -top-5 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full border bg-surface px-2 py-0.5 text-sm font-semibold shadow ${voteBadge === 'yes' ? 'border-info text-info' : voteBadge === 'no' || voteBadge === 'silent' ? 'border-danger text-danger' : 'border-warning text-warning motion-safe:animate-pulse'}`}>
-            {voteBadge === 'yes' ? '✓ ' : voteBadge === 'no' || voteBadge === 'silent' ? '✗ ' : '… '}
+            <span aria-hidden>{VOTE_ICON[voteBadge]} </span>
             {t(`table.runIt.badge.${voteBadge}`)}
           </span>
         )}
@@ -952,6 +962,27 @@ function Seat({
         </div>
       )}
     </div>
+  );
+}
+
+/** Hlasující o run it twice pod sebou: symbol stavu, jméno a slovní stav (barva podle stavu, „přemýšlí“ pulzuje). */
+function RunItVoters({ rows, meId }: { rows: ReturnType<typeof voteRows>; meId?: string }) {
+  const tone: Record<VoteMark, string> = { yes: 'text-info', no: 'text-danger', wait: 'text-warning', silent: 'text-danger' };
+  return (
+    <ul className="kd-vote-list">
+      {rows.map((r) => (
+        <li key={r.userId} className="kd-vote-row" data-mark={r.mark}>
+          <span className={`kd-vote-icon ${r.mark === 'wait' ? 'motion-safe:animate-pulse' : ''}`} aria-hidden>
+            {VOTE_ICON[r.mark]}
+          </span>
+          <span className="min-w-0 flex-1 truncate font-semibold">
+            {r.name}
+            {r.userId === meId ? ` (${t('table.info.you')})` : ''}
+          </span>
+          <span className={`text-sm font-semibold ${tone[r.mark]}`}>{t(`table.runIt.badge.${r.mark}`)}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

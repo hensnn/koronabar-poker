@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { TableView } from '@kb/game-core';
 import { t } from '@kb/shared';
 import { useFeatures } from '../features';
-import { SoundPalette } from '../pages/sounds';
+import { SoundStrip } from '../pages/sounds';
 import { useSession } from '../session';
 import { saveUserSetting, useSettings } from '../settings';
 import { type TournamentInfo, AddonOfferDialog, RebuyDecisionDialog, BountiesBody, InfoBody, useTournamentInfo } from './InfoCard';
@@ -163,7 +163,7 @@ export function TableWidgetsProvider({ view, tableId, inBb, chat, children }: { 
       body: view && <PlayersBody view={view} tableId={tableId} tour={tour} inBb={inBb} />,
     },
     chat: { title: t('table.chat'), show: !!chat && features.chat, body: chat?.body ?? null, badge: chat?.unread, actions: chat?.actions },
-    sounds: { title: t('table.widget.sounds'), show: !!mine, body: <SoundPalette target={{ kind: 'table', id: tableId }} /> },
+    sounds: { title: t('table.widget.sounds'), show: !!mine, body: <SoundStrip target={{ kind: 'table', id: tableId }} wrap /> },
     // „O hře“ obsahuje i všechny akce hráče (stůl je vykresluje portálem do tohoto místa): malá tlačítka, aktivní barevná, neaktivní šedá.
     info: {
       title: t('table.info.title'),

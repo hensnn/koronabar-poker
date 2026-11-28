@@ -17,6 +17,15 @@ export interface SoundItem {
   lastUsedAt: number | null;
   uses: number;
 }
+/**
+ * Rychlý řádek emotikon: nejdřív oblíbené, za nimi naposledy použité (od nejnovější), nejvýš `count` kusů.
+ * Bez oblíbených i bez historie se nabídnou první dostupné zvuky, ať řádek není prázdný.
+ */
+export function quickSounds<T extends Pick<SoundItem, 'favorite' | 'lastUsedAt'>>(usable: readonly T[], count: number): T[] {
+  const picked = [...usable.filter((s) => s.favorite), ...usable.filter((s) => !s.favorite && s.lastUsedAt).sort((a, b) => (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0))];
+  return (picked.length > 0 ? picked : [...usable]).slice(0, Math.max(0, count));
+}
+
 export interface SoundMute {
   kind: string;
   target: string;

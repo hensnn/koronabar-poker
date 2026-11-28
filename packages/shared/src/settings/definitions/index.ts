@@ -894,6 +894,10 @@ const ui: SettingDef[] = [
   bool('ui.sfxWarning', { category: 'ui', mutability: A, scopes: USER }, true),
   bool('ui.sfxWin', { category: 'ui', mutability: A, scopes: USER }, true),
   bool('ui.sfxEvents', { category: 'ui', mutability: A, scopes: USER }, true),
+  // Sound when the chip leader's crown or the bounty hunter's net moves to another player.
+  bool('ui.sfxStatus', { category: 'ui', mutability: A, scopes: USER }, true),
+  // How many one-tap sound emotes (favourites first, then the most recently used) the quick row at the table shows.
+  int('sounds.quickCount', { category: 'sounds', mutability: A, scopes: USER, unit: 'x' }, 6, 0, 24),
   bool('ui.sfxAllIn', { category: 'ui', mutability: A, scopes: USER }, true),
   int('ui.warnSeconds', { category: 'ui', mutability: A, unit: 's', scopes: USER }, 10, 2, 60),
   int('ui.warnFinalSeconds', { category: 'ui', mutability: A, unit: 's', scopes: USER }, 5, 0, 30),

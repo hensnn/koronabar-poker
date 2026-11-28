@@ -7,7 +7,7 @@ import { isIncomingDm, type Message } from '../chat-store';
 import { onSocket } from '../net';
 import { can, useSession } from '../session';
 import { saveUserSetting, useSettings } from '../settings';
-import { handleSoundEvent, loadSounds, playMentionTone, playSound, previewSound, removeSound, setMute, toggleFavorite, unlockAudio, useSoundState, type SoundItem, type SoundPlayEvent } from '../sound-client';
+import { handleSoundEvent, loadSounds, playMentionTone, playSound, previewSound, quickSounds, removeSound, setMute, toggleFavorite, unlockAudio, useSoundState, type SoundItem, type SoundPlayEvent } from '../sound-client';
 import { Badge, Button, Card, DataTable, Modal, Notice, Select, Td, TextInput } from '../ui';
 
 /** Přijímá zvukové emotikony ze serveru a přehrává je podle osobního nastavení; nabídne odemčení zvuku. */
@@ -636,17 +636,18 @@ export function SoundLibrary() {
   );
 }
 
-/** Řádek ikon oblíbených zvukových emotikonů (jedno klepnutí zvuk pošle) a tlačítko s celou paletou; pro telefon. */
-export function SoundStrip({ target }: { target: { kind: 'table' | 'channel'; id: string } }) {
+/**
+ * Řádek ikon zvukových emotikonů na jedno klepnutí (oblíbené a za nimi naposledy použité, tedy historie) a tlačítko s celou
+ * paletou. Na telefonu je v pásu pod stolem, na počítači ve widgetu Zvukové emotikony (`wrap`: ikony se zalomí na víc řádků).
+ */
+export function SoundStrip({ target, wrap = false }: { target: { kind: 'table' | 'channel'; id: string }; wrap?: boolean }) {
   const st = useSoundState();
   const settings = useSettings();
   const [msg, setMsg] = useState('');
   const [sent, setSent] = useState<string | null>(null);
   if (settings.values['sounds.enabled'] === false) return null;
   const usable = st.sounds.filter((s) => s.status === 'shared' || s.mine);
-  const favorites = [...usable.filter((s) => s.favorite), ...usable.filter((s) => !s.favorite && s.lastUsedAt).sort(byRecent)];
-  // Bez oblíbených a naposledy použitých se nabídne pár prvních zvuků, ať řádek není prázdný.
-  const quick = (favorites.length > 0 ? favorites : usable).slice(0, 6);
+  const quick = quickSounds(usable, Number(settings.values['sounds.quickCount'] ?? 0));
   const send = async (s: SoundItem) => {
     setMsg('');
     try {
@@ -662,7 +663,7 @@ export function SoundStrip({ target }: { target: { kind: 'table' | 'channel'; id
   };
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-1" role="group" aria-label={t('sounds.palette')}>
+      <div className={`flex items-center gap-1 ${wrap ? 'flex-wrap' : ''}`} role="group" aria-label={t('sounds.palette')}>
         {quick.map((s) => (
           <button key={s.id} className={`rounded-md border px-2 py-1 text-lg ${sent === s.id ? 'border-success bg-raised' : 'border-line bg-surface'}`} title={s.name} aria-label={s.name} onClick={() => void send(s)}>
             {sent === s.id ? '✓' : s.emoji}

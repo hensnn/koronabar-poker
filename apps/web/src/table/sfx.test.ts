@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TableView } from '@kb/game-core';
-import { detectSfx, warningMarks, warningPlan } from './sfx';
+import { detectSfx, statusSfxDue, warningMarks, warningPlan } from './sfx';
 import { isUrgent } from './TimerRing';
 
 
@@ -79,5 +79,18 @@ describe('zvuky hry: co se stane mezi dvěma pohledy', () => {
     expect(isUrgent(1, 5)).toBe(true);
     expect(isUrgent(0, 5)).toBe(false);
     expect(isUrgent(3000, 0)).toBe(false);
+  });
+});
+
+describe('zvuk při změně statusu (koruna, podběrák)', () => {
+  it('ozve se, když status získá jiný hráč, i když ho předtím neměl nikdo', () => {
+    expect(statusSfxDue('a', 'b')).toBe(true);
+    expect(statusSfxDue(null, 'b')).toBe(true);
+  });
+  it('mlčí při prvním načtení, beze změny a když status nemá nikdo', () => {
+    expect(statusSfxDue(undefined, 'a')).toBe(false);
+    expect(statusSfxDue('a', 'a')).toBe(false);
+    expect(statusSfxDue('a', null)).toBe(false);
+    expect(statusSfxDue(null, null)).toBe(false);
   });
 });

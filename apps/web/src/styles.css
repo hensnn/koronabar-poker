@@ -1520,3 +1520,11 @@ html[data-mobile-modern] body { overflow: hidden; }
 /* Telefon: sedadla mají vrstvy podle výšky na stole (viz seatLayers), sázky na stole leží nad všemi. */
 [data-mobile] .tk-bet,
 [data-mobile] .tk-bet-wrap { z-index: 11; }
+
+/* Hlasování o run it twice: hlasující pod sebou se symbolem stavu. */
+.kd-vote-list { display: flex; flex-direction: column; gap: calc(var(--spacing) * 0.5); margin: 0; padding: 0; list-style: none; }
+.kd-vote-row { display: flex; align-items: center; gap: calc(var(--spacing) * 2); padding: calc(var(--spacing) * 0.5) calc(var(--spacing) * 2); border-radius: var(--tk-shape-radiusSm); background: var(--tk-color-surfaceRaised); text-align: left; }
+.kd-vote-row[data-mark='yes'] { box-shadow: inset calc(var(--spacing) * 1) 0 0 var(--tk-color-info); }
+.kd-vote-row[data-mark='no'], .kd-vote-row[data-mark='silent'] { box-shadow: inset calc(var(--spacing) * 1) 0 0 var(--tk-color-danger); }
+.kd-vote-row[data-mark='wait'] { box-shadow: inset calc(var(--spacing) * 1) 0 0 var(--tk-color-warning); }
+.kd-vote-icon { font-size: 1.25rem; line-height: 1; }

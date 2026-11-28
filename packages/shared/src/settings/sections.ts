@@ -80,7 +80,7 @@ export const SUBGROUP_RULES: Record<string, Rule[]> = {
     ['limits.global', /^limits\.global\./],
   ],
   sounds: [
-    ['sounds.player', /^sounds\.(enabled|play|mentionSound|hotkeys|volume|mode)$/],
+    ['sounds.player', /^sounds\.(enabled|play|mentionSound|hotkeys|volume|mode|quickCount)$/],
     ['sounds.library', /^sounds.(formats|maxFileKb|maxSeconds|maxPerUser|requireApproval|storageQuotaMb|loudnessTarget|ffmpegTimeoutSeconds)$/],
     ['sounds.limits', /^sounds\.(userCooldownSeconds|soundCooldownSeconds|perMinuteLimit)$/],
     ['sounds.jingles', /^sounds\.(jingle|joinJingle|winJingle)/],
