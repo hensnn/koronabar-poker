@@ -809,6 +809,7 @@ const ui: SettingDef[] = [
   bool('ui.hideMyCards', { category: 'ui', mutability: A, scopes: USER }, false),
   bool('ui.chipLeaderCrown', { category: 'ui', mutability: A, scopes: USER }, true),
   bool('ui.bountyHunterNet', { category: 'ui', mutability: A, scopes: USER }, true),
+  int('ui.snapshotWidth', { category: 'ui', mutability: A, scopes: USER, unit: 'px' }, 1000, 600, 2000, 100),
   bool('ui.statusTakeover', { category: 'ui', mutability: A, scopes: USER }, true),
   int('ui.statusTakeoverMs', { category: 'ui', mutability: A, scopes: USER, unit: 'ms', dependsOn: { key: 'ui.statusTakeover', truthy: true } }, 2800, 800, 8000, 100),
   // The player card at the table (opened from the name plate) closes by itself after this many seconds; 0 = stays open.

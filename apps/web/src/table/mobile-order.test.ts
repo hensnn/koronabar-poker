@@ -92,7 +92,7 @@ describe('rozmístění widgetů na telefonu', () => {
     expect(toolScreens({ ...one, tools: { info: [] } }, 'info')).toEqual([]);
   });
   it('nastavení, zvuk, velikost, rozložení a vyúčtování už mezi volitelné ikony nepatří: uložená volba se zahodí', () => {
-    expect([...TOOL_IDS]).toEqual(['history', 'pause', 'chat', 'info', 'money', 'fullscreen', 'share', 'poll', 'assistant']);
+    expect([...TOOL_IDS]).toEqual(['history', 'pause', 'chat', 'info', 'money', 'fullscreen', 'snapshot', 'share', 'poll', 'assistant']);
     const raw = JSON.stringify({ v: 4, screens: 3, tools: { settings: [1], sound: [1, 2], scale: [3], layout: [1], settlement: [2], money: [2] }, s1: ['timer'], s2: ['info'], s3: ['chat'], icon: [], hidden: [] });
     expect(parseMobileOrder(raw).tools).toEqual({ money: [2] });
   });

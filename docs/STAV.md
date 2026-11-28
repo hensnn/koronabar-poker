@@ -1176,3 +1176,18 @@ Zadání: 14 bodů (chat před turnajem, časomíra, odměna na hlavu, Rabbit hu
 - Testy: `panels.test.ts` (počet řádků událostí a doplnění prázdnými, zámek výšky se nezmenšuje a změna šířky ho uvolní).
 - **Co zůstává:** widget v `StableBox` může poprvé vyrůst (například když přibude řádek ve widgetu Hráči); pak už drží. Na skutečném telefonu neověřeno (jen emulace 375 × 812 v prohlížeči); rozložení na šířku jsem neměřil.
 
+### Nástroj u stolu: 📸 Snímek stolu (29. 11. 2026)
+- **Zadání majitele:** přidat u stolu nástroj se zaznamenáním situace na stole (možná print screen, nebo možnost sdílení do chatu). Udělal jsem obojí v jednom nástroji.
+- **Jak to funguje:** tlačítko 📸 (lišta stolu na počítači, nabídka ☰ a volitelná ikona na telefonu; nástroj `snapshot` v `mobile-order.ts`) otevře okno s náhledem. Situace se zachytí ve chvíli otevření a další dění ji nemění. Z okna jde obrázek uložit (PNG) nebo poslat do chatu stolu s popiskem (stávající obrázky v chatu: `/api/chat/images` a zpráva s přílohou).
+- **Proč se nekopíruje obrazovka:** obrázek se kreslí na plátno z popisu scény (`snapshot.ts` → `snapshot-draw.ts`), ne ze stránky. Je proto vždy celý a čitelný (i se zmenšeným stolem nebo otevřeným oknem), nepotřebuje žádnou knihovnu a nemůže se do něj dostat nic, co není v pohledu hráče. Barvy a písma bere z tokenů zvoleného motivu.
+- **Skrytá data:** scéna vzniká jen z pohledu, který hráč od serveru má. Cizí karty jsou na snímku jen tehdy, když je stůl ukázal (showdown, dobrovolné ukázání), jinak rub. Vlastní karty řídí přepínač „Ukázat moje karty“; **do chatu se během rozehrané handy posílá vždy verze bez nich** (`ownCardsAllowed`), po skončení handy už s nimi. Uložený obrázek je jen pro hráče, tam karty být smí.
+- **Nastavení:** `ui.snapshotWidth` (šířka obrázku, výchozí 1000 px, 600 až 2000). Odeslání do chatu se řídí stávajícím `chat.imagesEnabled` a právem psát do chatu stolu.
+- Testy: `snapshot.test.ts` (obsah scény, cizí karty jen ukázané, vlastní karty na přání, do chatu během handy nikdy, divák vidí jen ruby), `mobile-order.test.ts` (seznam nástrojů).
+- Prohlížeč (zkušební turnaj s boty): náhled s mými kartami, odeslání do chatu stolu (v chatu obrázek 1000 × 740 s mými kartami rubem nahoru, protože handa běžela), okno na telefonu 375 × 812 se vejde bez vodorovného posunu a nástroj je v nabídce ☰. **Neověřeno:** stažení souboru do zařízení (jen že odkaz ke stažení s obrázkem existuje), cash stůl, snímek se showdownem a run it twice (na snímku je jen první board), skutečný telefon.
+
+### Souhrn kontrol po úpravách z noci 28. na 29. 11. 2026
+- web 53 souborů / 341 testů, shared 36 / 232, game-core 42 / 484, server `bets.test.ts` 24, `tournaments.test.ts` + `live.test.ts` 37; typecheck a lint čisté.
+- Při jednom běhu celé sady game-core souběžně s testy webu, shared a typecheckem selhal test `rake.test.ts` (rake a jackpot u cash stolu, kód, kterého se úpravy netýkají). Samostatně i v celé sadě spuštěné o samotě prochází (484 z 484); příčinu jsem dál nezkoumal, nejspíš časový limit při zátěži.
+- Celá sada testů serveru a simulace se po těchto úpravách znovu nepouštěly.
+- Na ostrém serveru nic z toho není; nasazení podle `docs/NASAZENI.md` (obsahuje migraci databáze `0048_odmena_podminka`, proběhne sama při startu).
+

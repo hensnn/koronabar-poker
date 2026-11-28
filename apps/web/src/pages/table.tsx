@@ -21,6 +21,7 @@ import { TOOL_ICON, TOOL_IDS, mainIndex, screenLayout, toolScreens, WIDGET_ICON,
 import { TournamentBanner } from '../table/TablePanel';
 import { useTableSize } from '../table/size';
 import { MobileBar } from '../table/mobile-ui';
+import { SnapshotDialog } from '../table/SnapshotDialog';
 import { TableWidgetsProvider, useHiddenSides } from '../table/widgets';
 import { Resizable } from '../table/resizable';
 import { HandHistory } from '../table/HandHistory';
@@ -150,6 +151,7 @@ export function TablePage({ tableId }: { tableId: string }) {
     if (myTurn) setPage(tableIdx);
   }, [myTurn, tableIdx]);
   const [pollOpen, setPollOpen] = useState(false);
+  const [snapshotOpen, setSnapshotOpen] = useState(false);
   const inBb = Boolean(settings.values['ui.showInBb']);
   const seated = !!view?.seats.some((s) => s.playerId === me?.user.id);
   const [toolError, setToolError] = useState('');
@@ -229,6 +231,8 @@ export function TablePage({ tableId }: { tableId: string }) {
     ...(modern && channel && zoneOf(order, 'chat') !== 'hidden' ? { chat: { icon: TOOL_ICON.chat, label: t('table.chatOpen'), onClick: () => goTo('chat'), badge: channel.unread } } : {}),
     ...(modern ? { info: { icon: TOOL_ICON.info, label: t('table.m.info'), onClick: () => goTo('info') } } : {}),
     fullscreen: { icon: focus ? '⤡' : TOOL_ICON.fullscreen, label: focus ? t('table.fullscreenExit') : t('table.fullscreen'), onClick: () => setFocus((v) => !v), pressed: focus },
+    // Snímek situace u stolu: obrázek k uložení nebo do chatu stolu.
+    ...(view ? { snapshot: { icon: TOOL_ICON.snapshot, label: t('table.snapshot.short'), hint: t('table.snapshot.title'), onClick: () => setSnapshotOpen(true) } } : {}),
     ...(!isTournament && features.chat && shareTable
       ? {
           share: {
@@ -276,7 +280,7 @@ export function TablePage({ tableId }: { tableId: string }) {
   };
   /** Nabídky „Další“: na počítači to, co se u stolu používá zřídka; v úzkém okně bez mobilního rozložení celá sada nástrojů. */
   const MORE_DESKTOP: ToolId[] = ['share', 'poll', 'assistant'];
-  const MORE_NARROW: ToolId[] = ['history', 'money', 'pause', 'fullscreen', 'share', 'poll', 'assistant'];
+  const MORE_NARROW: ToolId[] = ['history', 'money', 'pause', 'fullscreen', 'snapshot', 'share', 'poll', 'assistant'];
   // Ikony horní lišty na telefonu: každý nástroj má obrazovky, na kterých je vidět (Nastavení → Telefon → Ikony); všechny jsou vždy v nabídce ☰.
   const mbtn = 'tk-mbar-btn relative rounded-md border border-line bg-surface';
   const iconBtn = (key: string, icon: string, label: string, onClick: () => void, extra: { pressed?: boolean; badge?: number } = {}) => (
@@ -298,7 +302,7 @@ export function TablePage({ tableId }: { tableId: string }) {
   // Nabídka ☰: úplná sada nástrojů a widgetů-ikon s popisky a po skupinách (co je v liště na obrazovce, je tu také). Nastavení tu není, to je pod ⚙️.
   const closeMenu = () => setDrawer(null);
   const menuGroups: { id: 'game' | 'view' | 'more'; items: ReactNode[] }[] = [
-    { id: 'game', items: (['history', 'money', 'pause'] as ToolId[]).map((id) => menuTool(id, closeMenu)).filter(Boolean) },
+    { id: 'game', items: (['history', 'money', 'pause', 'snapshot'] as ToolId[]).map((id) => menuTool(id, closeMenu)).filter(Boolean) },
     {
       id: 'view',
       items: [
@@ -381,6 +385,7 @@ export function TablePage({ tableId }: { tableId: string }) {
             <span className="ml-auto flex flex-wrap items-center gap-2">
               <SoundMenu />
               <ScaleLockButton />
+              {barButton('snapshot', toolDefs.snapshot, false)}
               {barButton('fullscreen', toolDefs.fullscreen, false)}
               {barButton('settings', settingsTool, true)}
               {MORE_DESKTOP.some((id) => toolDefs[id]) && <MoreMenu>{(close) => MORE_DESKTOP.map((id) => menuTool(id, close))}</MoreMenu>}
@@ -487,6 +492,7 @@ export function TablePage({ tableId }: { tableId: string }) {
         />
       )}
       {history && <HandHistory tableId={tableId} chatChannelId={channel?.id} onClose={() => setHistory(false)} />}
+      {snapshotOpen && view && <SnapshotDialog view={view} inBb={inBb} viewerSeat={settings.values['ui.rotateToMe'] !== false ? (view.viewerSeat ?? 0) : 0} title={document.title} channel={channel} onClose={() => setSnapshotOpen(false)} />}
     </div>
     </TableWidgetsProvider>
   );
