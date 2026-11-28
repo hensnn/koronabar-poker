@@ -1528,3 +1528,6 @@ html[data-mobile-modern] body { overflow: hidden; }
 .kd-vote-row[data-mark='no'], .kd-vote-row[data-mark='silent'] { box-shadow: inset calc(var(--spacing) * 1) 0 0 var(--tk-color-danger); }
 .kd-vote-row[data-mark='wait'] { box-shadow: inset calc(var(--spacing) * 1) 0 0 var(--tk-color-warning); }
 .kd-vote-icon { font-size: 1.25rem; line-height: 1; }
+
+/* Pojistka proti překliknutí: chvilku po začátku tahu akční tlačítka na klepnutí nereagují a jsou lehce ztlumená. */
+.tk-actionbar[data-held] .tk-act { opacity: 0.6; }

@@ -43,10 +43,22 @@ function playToShowdown(m: ReturnType<typeof make>): string {
   return winner!;
 }
 
+/**
+ * Stůl, jehož první handa má jediného vítěze. Karty jsou náhodné, takže občas vyjde dělený pot; test níže ale počítá
+ * s tím, že vítěz bere celý pot, a při děleném potu by hlásil planý poplach (asi dvakrát z pětadvaceti běhů).
+ */
+function soloShowdown(settings: Parameters<typeof make>[0]) {
+  for (let i = 0; i < 50; i++) {
+    const m = make(settings);
+    const winner = playToShowdown(m);
+    if (m.actor.viewFor(null).winners?.length === 1) return { m, winner };
+  }
+  throw new Error('no hand with a single winner');
+}
+
 describe('odchod hned po konci handy', () => {
   it('vítěz, který odejde během animace showdownu, zaplatí rake a odejde až na předělu', () => {
-    const m = make({ 'rake.enabled': true, 'rake.percent': 10, 'rake.cap': 1000, 'rake.noFlopNoDrop': false });
-    const winner = playToShowdown(m);
+    const { m, winner } = soloShowdown({ 'rake.enabled': true, 'rake.percent': 10, 'rake.cap': 1000, 'rake.noFlopNoDrop': false });
     const before = m.ledger.balance(accounts.wallet(winner));
     // hned po konci handy (fáze „pauza“, rake ještě není zaúčtovaný)
     m.actor.leave(winner);

@@ -66,6 +66,15 @@ export function ActionBar({ view, tableId, legal, inBb, quickPost, quickPre, bus
   const tap = (action: PlayerAction) => {
     if (!tapHeld(Date.now(), turnSince.current, tapGuardMs)) onAct(action);
   };
+  // Dokud pojistka drží, jsou akční tlačítka lehce ztlumená, aby bylo vidět, že klepnutí ještě neplatí.
+  const myTurnNow = !!legal;
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    if (!myTurnNow || !tapHeld(Date.now(), turnSince.current, tapGuardMs)) return setHeld(false);
+    setHeld(true);
+    const id = window.setTimeout(() => setHeld(false), Math.max(0, tapGuardMs - (Date.now() - turnSince.current)));
+    return () => window.clearTimeout(id);
+  }, [myTurnNow, tapGuardMs]);
   const keyOf = (k: string) => String(uiSettings[k] ?? '').trim().toLowerCase().slice(0, 1);
   const keys = { fold: keyOf('ui.hotkeyFold'), call: keyOf('ui.hotkeyCall'), bet: keyOf('ui.hotkeyBet'), raise: keyOf('ui.hotkeyRaise'), allIn: keyOf('ui.hotkeyAllIn') };
   // Výška sázky se mění po malém blindu (šipky nahoru/dolů, kolečko); šipky doleva/doprava ladí jemně po nejmenší jednotce.
@@ -120,7 +129,7 @@ export function ActionBar({ view, tableId, legal, inBb, quickPost, quickPre, bus
   }, [sliderOn, stepBig, clamp]);
 
   return (
-    <div className="tk-actionbar flex flex-col gap-2 rounded-lg border border-line bg-surface p-3" data-turn={legal ? 'mine' : 'wait'} data-wait-hint={t('table.plan.caption')} role="group" aria-label={t('table.actions')} aria-busy={busy || undefined} title={hotkeys ? t('table.hotkeysHint', { fold: keys.fold.toUpperCase(), call: keys.call.toUpperCase(), bet: keys.bet.toUpperCase(), raise: keys.raise.toUpperCase(), allIn: keys.allIn.toUpperCase() }) : undefined}>
+    <div className="tk-actionbar flex flex-col gap-2 rounded-lg border border-line bg-surface p-3" data-turn={legal ? 'mine' : 'wait'} data-wait-hint={t('table.plan.caption')} data-held={held || undefined} role="group" aria-label={t('table.actions')} aria-busy={busy || undefined} title={hotkeys ? t('table.hotkeysHint', { fold: keys.fold.toUpperCase(), call: keys.call.toUpperCase(), bet: keys.bet.toUpperCase(), raise: keys.raise.toUpperCase(), allIn: keys.allIn.toUpperCase() }) : undefined}>
       <div ref={sliderRow} className={`tk-slider-row flex flex-wrap items-center gap-2 ${sliderOn ? '' : 'opacity-40'}`} title={sliderOn ? t('table.wheelHint') : undefined}>
         {quick.map((q, i) => (
           // Dvě rychlé sázky mohou mít stejný popisek (nastavení hráče): klíč nese i pořadí.
