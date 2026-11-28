@@ -115,3 +115,35 @@ describe('rebuy, add-on a re-entry u stolu', () => {
     expect(entryActions(tour({ me, reentry: { enabled: true } })).map((a) => a.label)).toEqual(['Rebuy (100)', 'Add-on (50)', 'Vstoupit znovu (110)']);
   });
 });
+
+// Owner's request (28. 11. 2026): widgets on the phone must keep their size during play; nothing may jump.
+describe('telefon: widgety mají při hře stálou velikost', () => {
+  it('poslední události mají vždy stejný počet řádků (prázdné se doplní), počet je z nastavení', async () => {
+    const { eventRows, mobileEventLines } = await import('./mobile-ui');
+    expect(eventRows([], 3)).toEqual([null, null, null]);
+    expect(eventRows(['a'], 3)).toEqual(['a', null, null]);
+    expect(eventRows(['a', 'b', 'c', 'd', 'e'], 3)).toEqual(['c', 'd', 'e']);
+    expect(eventRows(['a', 'b'], 1)).toEqual(['b']);
+    expect(mobileEventLines({ 'ui.mobileEventLines': 5 })).toBe(5);
+    expect(mobileEventLines({ 'ui.mobileEventLines': 0 })).toBe(1);
+    expect(mobileEventLines({})).toBe(1);
+    const { createDefaultRegistry } = await import('@kb/shared');
+    expect(Number(createDefaultRegistry().get('ui.mobileEventLines')!.default)).toBeGreaterThanOrEqual(1);
+  });
+
+  it('zamčený box se nezmenšuje: drží největší výšku, jakou obsah potřeboval; změna šířky zámek uvolní', async () => {
+    const { lockedHeight } = await import('./stable-box');
+    const start = { width: 0, height: 0 };
+    const first = lockedHeight(start, { width: 360, height: 40 });
+    expect(first).toEqual({ width: 360, height: 40 });
+    // obsah vyrostl: box roste s ním
+    const grown = lockedHeight(first, { width: 360, height: 72 });
+    expect(grown).toEqual({ width: 360, height: 72 });
+    // obsah se zkrátil nebo zmizel: box drží (vrací tentýž objekt, nic se nepřekresluje)
+    expect(lockedHeight(grown, { width: 360, height: 20 })).toBe(grown);
+    expect(lockedHeight(grown, { width: 360, height: 0 })).toBe(grown);
+    // otočení telefonu: měří se znovu
+    expect(lockedHeight(grown, { width: 740, height: 30 })).toEqual({ width: 740, height: 30 });
+  });
+});
+

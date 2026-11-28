@@ -11,6 +11,7 @@ import { mmss } from './TablePanel';
 import { SoundStrip } from '../pages/sounds';
 import { useTableWidgets } from './widgets';
 import { type MobileWidget } from './mobile-order';
+import { StableBox } from './stable-box';
 
 /**
  * Horní lišta mobilního rozložení stolu: zpět, krátký název (blindy nebo turnaj), ikony zvolené pro právě zobrazenou obrazovku
@@ -48,37 +49,70 @@ export function InfoSlot() {
 }
 
 /**
+ * Kolik řádků má na telefonu widget „Poslední události“ pod stolem (osobní nastavení). Widget má vždy právě tolik řádků,
+ * ať se stalo cokoli; nesmyslná hodnota = jeden řádek.
+ */
+export function mobileEventLines(values: Record<string, unknown>): number {
+  const n = Math.round(Number(values['ui.mobileEventLines']));
+  return Number.isFinite(n) && n >= 1 ? n : 1;
+}
+
+/** Řádky widgetu „Poslední události“: posledních `lines` událostí doplněných prázdnými řádky, aby jich bylo vždy stejně. */
+export function eventRows<T>(log: T[], lines: number): (T | null)[] {
+  const last = log.slice(-lines);
+  return [...last, ...Array.from({ length: Math.max(0, lines - last.length) }, () => null)];
+}
+
+/**
  * Pás mezi stolem a pevným ovládacím panelem na telefonu: widgety, které si hráč dal „pod stůl“ (Nastavení → Telefon, nebo ⇅ v informacích).
  * Pás vyplní zbytek výšky a případný přebytek se v něm posouvá; ovládací panel pod ním se tím nikdy nepohne.
+ *
+ * Widgety v pásu mají pevnou výšku, která nezávisí na tom, co se právě děje: časomíra si drží místo i mimo tah, kombinace má
+ * vždy výšku řádku s kartami, poslední události mají vždy stejný počet řádků. Ostatní widgety (hráči, hodiny, odměny) se
+ * nezmenšují (`StableBox`). Jinak by každá změna obsahu posunula všechno pod sebou.
  */
 export function MobileMid({ view, mine, inBb: _inBb, offset, log, tableId }: { view: TableView; mine: SeatView | undefined; inBb: boolean; offset: number; log: { key: number; text: string }[]; tableId: string }) {
   const { defs } = useTableWidgets();
   const order = useMobileOrder();
   const landscape = useLandscapePhone();
-  const acting = view.actingSeat !== null;
+  const lines = mobileEventLines(useSettings().values as Record<string, unknown>);
+  const bestCards = view.myBest?.cards ?? [];
+  const bestText = view.myBest ? t(view.myBest.key, view.myBest.params) : t('table.widget.bestNone');
   const parts: Record<MobileWidget, ReactNode> = {
-    timer: (acting || mine) && <TimeStrip key="timer" deadline={view.deadline} offset={offset} bank={view.bankActive} own={!!mine && view.actingSeat === mine.seat} label={mine && view.actingSeat === mine.seat ? t('table.timer.mine') : view.seats.find((x) => x.seat === view.actingSeat)?.name} reserve={mine && view.info.timeBankMode && view.info.timeBankMode !== 'none' ? mmss(mine.timeBank * 1000) : undefined} />,
+    timer: (
+      <div key="timer" className="kd-mid-timer">
+        <TimeStrip deadline={view.deadline} offset={offset} bank={view.bankActive} own={!!mine && view.actingSeat === mine.seat} label={mine && view.actingSeat === mine.seat ? t('table.timer.mine') : view.seats.find((x) => x.seat === view.actingSeat)?.name} reserve={mine && view.info.timeBankMode && view.info.timeBankMode !== 'none' ? mmss(mine.timeBank * 1000) : undefined} />
+      </div>
+    ),
     best: mine && (
-      <div key="best" className="flex items-center gap-3 rounded-md border border-line bg-surface px-3 py-1.5 text-sm">
-        {view.myBest?.cards && view.myBest.cards.length > 0 && (
-          <span className="flex shrink-0 gap-0.5" aria-hidden>
-            {view.myBest.cards.map((c) => (
-              <CardView key={c} card={c} mini still />
-            ))}
-          </span>
-        )}
-        <span className="min-w-0">
+      <div key="best" className="flex items-center rounded-md border border-line bg-surface px-3 py-1.5 text-sm">
+        {/* Karty kombinace; dokud žádná není, drží výšku řádku jedna neviditelná karta, aby řádek po flopu nevyrostl. */}
+        <span className={bestCards.length > 0 ? 'mr-3 flex shrink-0 gap-0.5' : 'invisible flex w-0 shrink-0 overflow-hidden'} aria-hidden>
+          {bestCards.length > 0 ? (
+            bestCards.map((c) => <CardView key={c} card={c} mini still />)
+          ) : (
+            <span className="flex shrink-0">
+              <CardView card={null} mini still />
+            </span>
+          )}
+        </span>
+        {/* Nejvýš dva řádky textu: vejdou se do výšky karet, takže se řádek nezvětší ani u dlouhého názvu kombinace. */}
+        <span className="line-clamp-2 min-w-0 leading-tight" title={bestText}>
           <span className="text-muted">{t('table.widget.best')}: </span>
-          <span className="font-semibold">{view.myBest ? t(view.myBest.key, view.myBest.params) : t('table.widget.bestNone')}</span>
+          <span className="font-semibold">{bestText}</span>
         </span>
       </div>
     ),
-    sounds: mine && <SoundStrip key="sounds" target={{ kind: 'table', id: tableId }} />,
-    events: log.length > 0 && (
+    sounds: mine && (
+      <StableBox key="sounds">
+        <SoundStrip target={{ kind: 'table', id: tableId }} />
+      </StableBox>
+    ),
+    events: (
       <ul key="events" className="flex flex-col gap-0.5 rounded-md bg-raised px-2 py-1 text-xs text-muted" aria-label={t('table.m.events')}>
-        {log.map((l) => (
-          <li key={l.key} className="truncate">
-            {l.text}
+        {eventRows(log, lines).map((l, i) => (
+          <li key={l ? l.key : `empty-${i}`} className="truncate" aria-hidden={l ? undefined : true}>
+            {l ? l.text : '\u00a0'}
           </li>
         ))}
       </ul>
@@ -93,10 +127,12 @@ export function MobileMid({ view, mine, inBb: _inBb, offset, log, tableId }: { v
   for (const id of ['players', 'table', 'bounties'] as const) {
     const def = defs[id];
     parts[id] = def.show && (
-      <section key={id} className="rounded-md border border-line bg-surface px-2 py-1 text-sm">
-        <h3 className="text-xs font-semibold text-muted">{def.title}</h3>
-        {def.body}
-      </section>
+      <StableBox key={id} className="rounded-md border border-line bg-surface px-2 py-1 text-sm">
+        <section>
+          <h3 className="text-xs font-semibold text-muted">{def.title}</h3>
+          {def.body}
+        </section>
+      </StableBox>
     );
   }
   // Na šířku je pruh času v pravém sloupci nad ovládacím panelem, ostatní widgety pod ním.
@@ -104,7 +140,7 @@ export function MobileMid({ view, mine, inBb: _inBb, offset, log, tableId }: { v
     const rest = order.s1.filter((id) => id !== 'timer');
     return (
       <>
-        {order.s1.includes('timer') && parts.timer && <div className="tk-mid-top">{parts.timer}</div>}
+        {order.s1.includes('timer') && <div className="tk-mid-top">{parts.timer}</div>}
         <div className="tk-mid flex flex-col gap-1.5">{rest.map((id) => parts[id])}</div>
       </>
     );

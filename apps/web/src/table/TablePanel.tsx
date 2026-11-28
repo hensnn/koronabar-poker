@@ -74,20 +74,23 @@ export function TournamentBanner({ tournamentId, handRunning = false }: { tourna
       document.title = before;
     };
   }, [name, alive, total]);
-  if (!c) return null;
+  // Než dorazí údaje turnaje, drží pruh své místo (jinak by stůl po načtení poskočil dolů).
+  if (!c) return <div className="kd-tbanner flex rounded-md px-3 py-1 text-sm border border-accent bg-accent/10" aria-hidden="true">{'\u00a0'}</div>;
   const place = c.standings?.find((p) => p.userId === me?.user.id)?.place;
   const waits = settings.values['ui.tournamentWaitBanner'] !== false ? tournamentWaitLines(c as unknown as TournamentInfo, me?.user.id, now - c.fetchedAt, handRunning) : [];
   return (
-    <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-md px-3 py-1 text-sm border border-accent bg-accent/10">
+    // Na telefonu je pruh vždy jednořádkový (viz styl `kd-tbanner`): hlášení o čekání nahradí název turnaje a dlouhý text se
+    // ořízne, takže stůl pod ním při přestávce, pauze ani rozhodování o rebuy neposkočí.
+    <div role="status" className="kd-tbanner flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-md px-3 py-1 text-sm border border-accent bg-accent/10" data-waiting={waits.length > 0 ? '' : undefined}>
       <span aria-hidden="true">🏆</span>
-      <strong className="truncate">{c.name}</strong>
+      <strong className="kd-tbanner-name truncate">{c.name}</strong>
       {waits.map((l, i) => (
-        <span key={i} className="font-semibold text-warning">
+        <span key={i} className="kd-tbanner-wait font-semibold text-warning" title={l}>
           ⏳ {l}
         </span>
       ))}
-      <span className="ml-auto text-muted">{t('table.tbanner.players', { alive: c.alive, total: c.players })}</span>
-      {place !== undefined && <span>{t('table.tbanner.place', { n: place })}</span>}
+      <span className="kd-tbanner-fixed ml-auto text-muted">{t('table.tbanner.players', { alive: c.alive, total: c.players })}</span>
+      {place !== undefined && <span className="kd-tbanner-fixed">{t('table.tbanner.place', { n: place })}</span>}
     </div>
   );
 }

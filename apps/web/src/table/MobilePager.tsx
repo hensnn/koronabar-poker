@@ -3,6 +3,7 @@ import { t } from '@kb/shared';
 import type { Channel } from '../chat-store';
 import { ChatPanel } from '../pages/chat';
 import { Frame } from './Panel';
+import { StableBox } from './stable-box';
 import type { MobileWidget } from './mobile-order';
 import { useTableWidgets } from './widgets';
 import type { WidgetId } from './layout';
@@ -95,7 +96,10 @@ export function MobileScreen({ ids, channel, visible }: { ids: MobileWidget[]; c
             </div>
           </section>
         ) : (
-          <Frame key={id} id={id as WidgetId} def={defs[id as WidgetId]} layout={layout} setLayout={setLayout} />
+          // Widget se při hře nezmenšuje (jinak by poskakovalo všechno pod ním); sbalení a rozbalení zámek uvolní.
+          <StableBox key={id} resetKey={layout.collapsed.includes(id as WidgetId) ? 'collapsed' : 'open'}>
+            <Frame id={id as WidgetId} def={defs[id as WidgetId]} layout={layout} setLayout={setLayout} />
+          </StableBox>
         ),
       )}
     </div>

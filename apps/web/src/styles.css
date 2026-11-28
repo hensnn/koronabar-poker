@@ -1462,6 +1462,16 @@ html[data-mobile-modern] body { overflow: hidden; }
 /* Na šířku je prostor v posuvném pravém sloupci až za akčními tlačítky, v menším provedení. */
 [data-mobile-modern][data-landscape] .tk-side-col > .tk-mid { order: 3; gap: calc(var(--spacing) * 1); }
 [data-mobile-modern][data-landscape] .tk-mid ul { font-size: 0.7rem; }
+/* Phone: nothing under or above the table may change size during play, or everything next to it jumps.
+   The time strip keeps its row even when nobody is on the clock; the tournament banner is always a single line (a wait
+   message replaces the tournament name and long text is cut); a locked box (StableBox) never shrinks below the largest
+   height its content has needed. */
+.kd-lock { min-height: var(--kd-lock, 0px); }
+[data-mobile-modern] .kd-mid-timer { display: flex; flex-direction: column; justify-content: center; min-height: calc(var(--spacing) * 4); }
+[data-mobile-modern] .kd-tbanner { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+[data-mobile-modern] .kd-tbanner-fixed { flex-shrink: 0; }
+[data-mobile-modern] .kd-tbanner-wait { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
+[data-mobile-modern] .kd-tbanner[data-waiting] .kd-tbanner-name { display: none; }
 [data-mobile-modern] .tk-timer-strip { position: static; width: 100%; height: calc(var(--spacing) * 1.5); border-radius: 9999px; background: var(--tk-color-surfaceRaised); overflow: hidden; }
 /* Upozornění na můj tah: spodní tlačítka se orámují a pulzují. */
 @keyframes tk-dock-alert { 0%, 100% { box-shadow: 0 0 0 0 var(--tk-color-turnGlow); } 50% { box-shadow: 0 0 0 calc(var(--spacing) * 1.5) var(--tk-color-turnGlow); } }

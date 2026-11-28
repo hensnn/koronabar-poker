@@ -571,7 +571,7 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
 
       {/* Vše vedle stolu (stav tahu, akční lišta, akce, widgety) je v jednom obalu: na šířku telefonu tvoří vlastní posuvný sloupec, jinde je obal průhledný. */}
       <div className="tk-side-col">
-      {modern && <MobileMid view={view} mine={mine} inBb={inBb} offset={clockOffset} log={actionLog.slice(-3)} tableId={tableId} />}
+      {modern && <MobileMid view={view} mine={mine} inBb={inBb} offset={clockOffset} log={actionLog} tableId={tableId} />}
       {/* stav tahu: výrazně pro mě, decentně pro ostatní */}
       <div className={`tk-turn-row ${view.ready ? 'tk-turn-ready' : ''}`}>
       {myTurn ? (

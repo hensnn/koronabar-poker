@@ -1163,3 +1163,16 @@ Zadání: 14 bodů (chat před turnajem, časomíra, odměna na hlavu, Rabbit hu
 - Testy: `bets.test.ts` (podmínka `bust` se vyplatí při vypadnutí a `eliminated` čeká; neplatná podmínka se odmítne; volba a předvolba podle turnaje a nastavení; vypadnutí ohlášené stolem vyplatí odměnu, i když hráč rozhoduje o rebuy), `tournament.test.ts` (každé vypadnutí ohlásí `busted` s těmi, kdo ho způsobili).
 - Prohlížeč: formulář s volbou na stránce turnaje se šablonou Rebuy, vypsaná odměna má poznámku „při vypadnutí“. **Neověřeno** v prohlížeči celé vypadnutí s rebuy na skutečné hře (jen testy serveru a jádra).
 
+### Telefon: widgety mají při hře stálou velikost (29. 11. 2026)
+- **Zadání majitele:** pole (widgety) na mobilu musí být statická, při hře a v různých situacích okna přeskakují (mění velikost); vymyslet řešení.
+- **Změřeno před úpravou** (telefon 375 × 812, zkušební turnaj s boty): stůl, řádek tahu i ovládací panel držely. Skákal pruh pod stolem: „Moje kombinace“ rostla z 34 na 54 px, jakmile přibyly karty, „Poslední události“ z 24 přes 42 na 60 px podle počtu řádků (a bez událostí widget zmizel úplně), časomíra mizela, když nikdo nebyl na tahu. Každá změna posunula všechno pod sebou. Nad stolem se navíc pruh turnaje zalamoval na další řádky (přestávka, pauza, rozhodování o rebuy) a posouval celý stůl.
+- **Řešení: výška widgetu nesmí záviset na obsahu.**
+  - Časomíra pod stolem si drží řádek stále (`kd-mid-timer`), i když nikdo není na tahu.
+  - Moje kombinace má vždy výšku řádku s kartami: dokud kombinace není, drží ji jedna neviditelná karta; text je nejvýš na dva řádky (vejdou se do výšky karet).
+  - Poslední události mají vždy právě tolik řádků, kolik říká nové osobní nastavení `ui.mobileEventLines` (výchozí 3, 1 až 8); chybějící se doplní prázdnými (`eventRows`).
+  - Pruh turnaje je na telefonu jednořádkový (`kd-tbanner`): hlášení o čekání nahradí název turnaje, dlouhý text se ořízne; před načtením údajů drží pruh své místo.
+  - Ostatní widgety (Hráči, Hodiny turnaje, Odměny, zvukové emotikony v pruhu a všechny widgety na 2. a 3. obrazovce) jsou v `StableBox`: box si pamatuje největší výšku, jakou obsah potřeboval, a nezmenší se. Uvolní ho sbalení widgetu nebo změna šířky (otočení telefonu).
+- **Změřeno po úpravě:** 90 s hry přes všechny stavy (s kartami i bez, na tahu i mimo tah, s časomírou i bez, 0 až 2 prázdné řádky událostí) má stránka jediné rozložení: žádný prvek nezměnil polohu ani výšku.
+- Testy: `panels.test.ts` (počet řádků událostí a doplnění prázdnými, zámek výšky se nezmenšuje a změna šířky ho uvolní).
+- **Co zůstává:** widget v `StableBox` může poprvé vyrůst (například když přibude řádek ve widgetu Hráči); pak už drží. Na skutečném telefonu neověřeno (jen emulace 375 × 812 v prohlížeči); rozložení na šířku jsem neměřil.
+

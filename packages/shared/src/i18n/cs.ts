@@ -513,6 +513,8 @@ export const cs: Record<string, string> = {
   'settings.ui.mobileSounds.help': 'Na telefonu ukáže pod stolem řádek ikon tvých oblíbených zvukových emotikonů a tlačítko pro celou paletu. Jedno klepnutí zvuk pošle ostatním u stolu.',
   'table.widget.events': 'Poslední akce',
   'table.widget.eventsNone': 'Zatím se nic nestalo.',
+  'settings.ui.mobileEventLines.label': 'Telefon: řádků posledních událostí',
+  'settings.ui.mobileEventLines.help': 'Kolik řádků má widget Poslední události pod stolem na telefonu. Má je vždy všechny, i když se zatím nic nestalo, aby se při hře neměnila jeho výška a nic pod ním neposkakovalo.',
   'settings.ui.mobileEvents.label': 'Telefon: poslední události',
   'settings.ui.mobileEvents.help': 'Na telefonu ukáže pod stolem poslední tři události v handě (kdo co sázel, výhra, nová handa), abys věděl, co se stalo, i když ses nedíval.',
   'settings.ui.mobileTimerBar.label': 'Telefon: pruh času',

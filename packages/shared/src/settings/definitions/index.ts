@@ -874,6 +874,7 @@ const ui: SettingDef[] = [
   bool('ui.mobileSounds', { category: 'ui', mutability: A, scopes: USER }, false),
   bool('ui.mobileEvents', { category: 'ui', mutability: A, scopes: USER }, true),
   bool('ui.mobileTimerBar', { category: 'ui', mutability: A, scopes: USER }, true),
+  int('ui.mobileEventLines', { category: 'ui', mutability: A, scopes: USER, unit: 'x' }, 3, 1, 8),
   bool('ui.mobileAllIcons', { category: 'ui', mutability: A, scopes: USER }, false),
   bool('ui.mobileAutoFullscreen', { category: 'ui', mutability: A, scopes: USER }, false),
   int('ui.mobileTableScale', { category: 'ui', mutability: A, scopes: USER, unit: '%' }, 100, 60, 110),
