@@ -1386,6 +1386,7 @@ export const cs: Record<string, string> = {
   'table.markedToShow': 'Označeno k ukázání (klepnutím zrušíš)',
   'table.markedNote.one': 'Ukážu 1 kartu',
   'table.markedNote.both': 'Ukážu obě karty',
+  'table.info.prefs': 'Plánované tahy, odpovědi a karty',
   'table.straddle': 'Straddle',
   'table.newPlayer': 'Nový hráč',
   'table.newPlayer.waitForBb': 'Počkat na big blind',

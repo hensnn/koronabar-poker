@@ -6,9 +6,10 @@ import { SoundStrip } from '../pages/sounds';
 import { useSession } from '../session';
 import { saveUserSetting, useSettings } from '../settings';
 import { type TournamentInfo, AddonOfferDialog, RebuyDecisionDialog, BountiesBody, InfoBody, bountiesAllowed, useTournamentInfo } from './InfoCard';
-import { defaultLayout, parseLayout, WIDGET_IDS, type Layout, type WidgetId } from './layout';
+import { defaultLayout, parseLayout, toggleCollapsed, WIDGET_IDS, type Layout, type WidgetId } from './layout';
 import { formatAmount } from './format';
-import { ClockWidget, mmss, WallClockRow } from './TablePanel';
+import { useFold } from '../fold-state';
+import { ClockWidget, mmss, ShowdownPrefs, WallClockRow } from './TablePanel';
 import { InfoSlot } from './mobile-ui';
 import { BestHand } from './BestHand';
 import { useActionLog } from './actions-feed';
@@ -104,6 +105,8 @@ export function TableWidgetsProvider({ view, tableId, inBb, chat, children }: { 
   const tournamentId = info?.tournament ? (info.tournamentId ?? tableId) : null;
   const tour = useTournamentInfo(tournamentId);
   const actionLog = useActionLog(view, inBb, 80, tournamentId);
+  // Předvolby rozbalené ve widgetu „O hře“; volba se pamatuje jako ostatní sbalitelné části.
+  const [prefsOpen, setPrefsOpen] = useFold('stul|o-hre-predvolby', false);
 
   const defs: Record<WidgetId, WidgetDef> = {
     table: {
@@ -169,8 +172,31 @@ export function TableWidgetsProvider({ view, tableId, inBb, chat, children }: { 
     info: {
       title: t('table.info.title'),
       show: !!view,
+      // Ozubené kolo v záhlaví rozbalí předvolby (plánované tahy, automatické odpovědi, ukazování karet); sbalený widget přitom otevře.
+      // Na telefonu jsou tytéž předvolby v nastavení u stolu (⚙️ v liště), widget tam záhlaví s tlačítky nemá.
+      actions: info && !mobile && (
+        <button
+          className="rounded-md px-1 text-sm"
+          aria-label={t('table.info.prefs')}
+          title={t('table.info.prefs')}
+          aria-expanded={prefsOpen}
+          onClick={() => {
+            if (layout.collapsed.includes('info')) {
+              setLayout(toggleCollapsed(layout, 'info'));
+              setPrefsOpen(true);
+            } else setPrefsOpen(!prefsOpen);
+          }}
+        >
+          ⚙️
+        </button>
+      ),
       body: view && (
         <div className="flex flex-col gap-2">
+          {prefsOpen && info && !mobile && (
+            <div role="group" aria-label={t('table.info.prefs')} className="flex flex-col gap-2 rounded-md border border-line bg-raised p-2">
+              <ShowdownPrefs info={info} tour={tour} expanded />
+            </div>
+          )}
           <InfoBody view={view} tour={tour} tournamentId={tournamentId} inBb={inBb} />
           {mobile && <InfoSlot />}
           {!actionsInline && <div ref={setToolsSlot} />}

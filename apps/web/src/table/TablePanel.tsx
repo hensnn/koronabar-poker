@@ -278,7 +278,16 @@ const AUTO_ROWS = [
  * Jeden sbalitelný oddíl předvoleb. Na počítači zůstává prostý rozbalovací prvek; na telefonu je to stejná sbalitelná karta jako
  * „Zobrazení na telefonu“ (pamatuje si, jak sis ji nechal) a s většími ovládacími prvky.
  */
-function PrefSection({ id, title, help, mobile, children }: { id: string; title: string; help: string; mobile: boolean; children: React.ReactNode }) {
+function PrefSection({ id, title, help, mobile, expanded = false, children }: { id: string; title: string; help: string; mobile: boolean; /** Oddíl je rovnou rozbalený pod svým nadpisem (rozbalené předvolby ve widgetu „O hře“). */ expanded?: boolean; children: React.ReactNode }) {
+  if (expanded)
+    return (
+      <section className={mobile ? 'text-sm' : 'text-xs'}>
+        <h4 className="font-semibold text-muted" title={help}>
+          {title}
+        </h4>
+        {children}
+      </section>
+    );
   if (mobile)
     return (
       <Fold small title={title} foldId={`stul|predvolby-${id}`} className="w-full basis-full text-sm">
@@ -321,7 +330,7 @@ export function NewPlayerChoice({ view, onChange }: { view: TableView; onChange:
 }
 
 /** Co dělat s kartami: Win = výherní bez showdownu, Lose = poražené na showdownu. Osobní nastavení, platí u všech stolů. */
-export function ShowdownPrefs({ info, tour }: { info: TableInfo; tour: TournamentInfo | null }) {
+export function ShowdownPrefs({ info, tour, expanded = false }: { info: TableInfo; tour: TournamentInfo | null; /** Všechny oddíly rovnou rozbalené (widget „O hře“ po klepnutí na ozubené kolo). */ expanded?: boolean }) {
   const settings = useSettings();
   const mobile = useMobileLayout();
   // Na telefonu větší výběry a řádky pod sebou; na počítači beze změny.
@@ -339,7 +348,7 @@ export function ShowdownPrefs({ info, tour }: { info: TableInfo; tour: Tournamen
   const autoRows = AUTO_ROWS.filter((r) => autoKeys.includes(r.key));
   return (
     <>
-      <PrefSection id="plan" title={t('table.plan.show')} help={t('table.plan.showHelp')} mobile={mobile}>
+      <PrefSection id="plan" title={t('table.plan.show')} help={t('table.plan.showHelp')} mobile={mobile} expanded={expanded}>
         <div className={mobile ? 'flex flex-col gap-2 pt-1' : 'mt-1 flex flex-wrap gap-x-3 gap-y-1'}>
           {PLAN_OPTIONS.map((o) => (
             <label key={o.setting} className={mobile ? 'flex items-center gap-2' : 'flex items-center gap-1'} title={t(`settings.${o.setting}.help`)}>
@@ -350,7 +359,7 @@ export function ShowdownPrefs({ info, tour }: { info: TableInfo; tour: Tournamen
         </div>
       </PrefSection>
       {autoRows.length > 0 && (
-      <PrefSection id="auto" title={t('table.plan.auto')} help={t('table.plan.autoHelp')} mobile={mobile}>
+      <PrefSection id="auto" title={t('table.plan.auto')} help={t('table.plan.autoHelp')} mobile={mobile} expanded={expanded}>
         <div className={mobile ? 'flex flex-col gap-2 pt-1' : 'mt-1 flex flex-col gap-1'}>
           {autoRows.map((r) => (
             <label key={r.key} className={rowCls} title={t(r.tip)}>
@@ -368,7 +377,7 @@ export function ShowdownPrefs({ info, tour }: { info: TableInfo; tour: Tournamen
       </PrefSection>
       )}
       {rows.length > 0 && (
-      <PrefSection id="cards" title={t('table.plan.cards')} help={t('table.plan.cardsHelp')} mobile={mobile}>
+      <PrefSection id="cards" title={t('table.plan.cards')} help={t('table.plan.cardsHelp')} mobile={mobile} expanded={expanded}>
         <div className={mobile ? 'flex flex-col gap-2 pt-1' : 'mt-1 flex flex-col gap-1'}>
           {rows.map((r) => (
             <label key={r.key} className={rowCls} title={r.title}>
