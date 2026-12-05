@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TableView } from '@kb/game-core';
 import { createDefaultRegistry } from '@kb/shared';
-import { SFX_THEMES, detectSfx, sfxLengthMs, statusSfxDelay, statusSfxDue, statusSfxVolume, warningMarks, warningPlan } from './sfx';
+import { SFX_THEMES, detectSfx, loudLevelOf, sfxLengthMs, statusSfxDelay, statusSfxDue, statusSfxVolume, warningMarks, warningPlan } from './sfx';
 import { takeoverMs } from './status-takeover';
 import { isUrgent } from './TimerRing';
 
@@ -125,6 +125,20 @@ describe('změna statusu: hlasitost a animace převzetí trofeje', () => {
     expect(statusSfxVolume({ 'ui.sfxVolumePercent': 0, 'ui.sfxStatusVolumePercent': 300 })).toBe(0);
     // výchozí nastavení opravdu zesiluje
     expect(Number(def('ui.sfxStatusVolumePercent'))).toBeGreaterThan(100);
+  });
+
+  // Owner's request (5. 12. 2026): both status sounds at 80 % of the loudness they had.
+  it('hlasitost se nastavuje za omezovačem: výchozí je zhruba 80 % plné úrovně, nejvýš naplno', () => {
+    const values = { 'ui.sfxVolumePercent': def('ui.sfxVolumePercent'), 'ui.sfxStatusVolumePercent': def('ui.sfxStatusVolumePercent') };
+    const level = loudLevelOf(statusSfxVolume(values));
+    expect(level).toBeGreaterThanOrEqual(0.75);
+    expect(level).toBeLessThanOrEqual(0.85);
+    // nad plnou úroveň se nejde (výstup by se zkreslil); ztlumené zvuky zůstávají ztlumené
+    expect(loudLevelOf(statusSfxVolume({ 'ui.sfxVolumePercent': 100, 'ui.sfxStatusVolumePercent': 300 }))).toBe(1);
+    expect(loudLevelOf(0)).toBe(0);
+    expect(loudLevelOf(Number.NaN)).toBe(0);
+    // poloviční obecná hlasitost = poloviční úroveň (posuvník je za omezovačem opravdu slyšet)
+    expect(loudLevelOf(statusSfxVolume({ 'ui.sfxVolumePercent': 30, 'ui.sfxStatusVolumePercent': 130 }))).toBeCloseTo(0.39);
   });
 
   it('fanfára koruny i podběrák jsou delší než vteřina a delší než znělka výhry v každé sadě', () => {

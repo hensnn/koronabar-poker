@@ -1804,7 +1804,7 @@ export const csTournament: Record<string, string> = {
   'settings.ui.sfxStatus.label': 'Zvuk změny statusu (koruna, podběrák)',
   'settings.ui.sfxStatus.help': 'Hlasitá fanfára s bubnem a činelem (ta-ta-ta-tááá), když korunu chipleadera získá jiný hráč, a švihnutí podběráku s hlasitým žbluňknutím, když se změní nejlepší lovec bounty. Hraje jen v turnaji a jen když je daný symbol u stolu zapnutý. Koruna se uděluje až od tří hráčů ve hře. Oba zvuky si můžeš pustit na zkoušku v nabídce 🔊.',
   'settings.ui.sfxStatusVolumePercent.label': 'Hlasitost zvuku změny statusu',
-  'settings.ui.sfxStatusVolumePercent.help': 'O kolik hlasitěji než ostatní zvuky u stolu zazní fanfára koruny a podběrák. 100 % = stejně jako ostatní zvuky, 200 % = dvakrát silněji. Špičky hlídá omezovač, takže zvuk nechrčí ani při nejvyšší hodnotě.',
+  'settings.ui.sfxStatusVolumePercent.help': 'Jak hlasitě zazní fanfára koruny a podběrák. Násobí se obecnou hlasitostí zvuků: 100 % = podle obecné hlasitosti, 200 % = dvakrát silněji, nejvýš ale naplno. Špičky hlídá omezovač, takže zvuk nechrčí ani při nejvyšší hodnotě.',
   'settings.ui.sfxStatusDelayMs.label': 'Zpoždění zvuku změny statusu',
   'settings.ui.sfxStatusDelayMs.help': 'Status se mění na konci handy, tedy ve chvíli, kdy hraje znělka výhry nebo vyřazení. Zvuk statusu proto zazní až o tuto dobu později, aby s nimi nesplynul. 0 = hned.',
   'settings.sounds.quickCount.label': 'Počet rychlých zvukových emotikon',

@@ -126,22 +126,31 @@ const DEF: Record<SfxName, { tones?: Tone[]; noise?: Noise; noises?: Noise[] }> 
 let ctx: AudioContext | null = null;
 let unlockHooked = false;
 let limiter: DynamicsCompressorNode | null = null;
+let loudLevel: GainNode | null = null;
 
 /**
- * Výstup pro zesílené zvuky (změna statusu hraje hlasitěji než ostatní): omezovač špiček, aby se součet mnoha hlasů při
- * zesílení nad 100 % nezkresloval. Běžné zvuky jdou přímo na výstup jako dosud.
+ * Výstup pro zesílené zvuky (změna statusu hraje hlasitěji než ostatní): hlasy jdou do omezovače špiček naplno, aby se součet
+ * mnoha hlasů nezkresloval, a hlasitost se nastavuje až ZA omezovačem. Před ním by ji omezovač srovnal zpátky (ztišení o pětinu
+ * by nebylo slyšet). Běžné zvuky jdou přímo na výstup jako dosud.
  */
-function loudOutput(c: AudioContext): AudioNode {
-  if (!limiter || limiter.context !== c) {
+function loudOutput(c: AudioContext, level: number): AudioNode {
+  if (!limiter || !loudLevel || limiter.context !== c) {
     limiter = c.createDynamicsCompressor();
     limiter.threshold.value = -8;
     limiter.knee.value = 4;
     limiter.ratio.value = 20;
     limiter.attack.value = 0.002;
     limiter.release.value = 0.2;
-    limiter.connect(c.destination);
+    loudLevel = c.createGain();
+    limiter.connect(loudLevel).connect(c.destination);
   }
+  loudLevel.gain.value = level;
   return limiter;
+}
+
+/** Úroveň zesíleného zvuku za omezovačem: požadovaná hlasitost, nejvýš naplno (víc už by výstup zkreslilo). */
+export function loudLevelOf(volume: number): number {
+  return Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 0;
 }
 
 function context(): AudioContext | null {
@@ -198,12 +207,14 @@ export function sfxLengthMs(name: SfxName, theme: SfxTheme): number {
   return Math.round(Math.max(0, ...ends) * 1000);
 }
 
-export function playSfx(name: SfxName, volume: number, loud = false): void {
+export function playSfx(name: SfxName, requested: number, loud = false): void {
   const c = context();
-  if (!c || volume <= 0) return;
+  if (!c || requested <= 0) return;
   if (c.state === 'suspended') void c.resume().catch(() => undefined);
   const def = defFor(name);
-  const out = loud ? loudOutput(c) : c.destination;
+  const out = loud ? loudOutput(c, loudLevelOf(requested)) : c.destination;
+  // Zesílený zvuk: hlasy hrají naplno a hlasitost určuje až stupeň za omezovačem.
+  const volume = loud ? 1 : requested;
   const t0 = c.currentTime + 0.01;
   for (const tone of def.tones ?? []) {
     const osc = c.createOscillator();
@@ -318,8 +329,8 @@ export function statusSfxDelay(values: Record<string, unknown>): number {
 }
 
 /**
- * Hlasitost zvuku změny statusu: obecná hlasitost zvuků krát vlastní zesílení (osobní nastavení v procentech, 100 = stejně
- * hlasitě jako ostatní zvuky). Nesmyslná hodnota = bez zesílení.
+ * Hlasitost zvuku změny statusu: obecná hlasitost zvuků krát vlastní zesílení (osobní nastavení v procentech, 100 = podle
+ * obecné hlasitosti). Nesmyslná hodnota = bez zesílení. Výsledek nad 1 hraje naplno (viz `loudLevelOf`).
  */
 export function statusSfxVolume(values: Record<string, unknown>): number {
   const base = Number(values['ui.sfxVolumePercent'] ?? 60) / 100;
