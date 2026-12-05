@@ -40,7 +40,7 @@ import { usePlanExecutor } from './plan';
 import { useMobileLayout } from './mobile';
 import { actionOffSm, actionToneSm } from './buttons';
 import { PlayerCard, seatBounty } from './PlayerCard';
-import { TableFx, useTableNotices, useTournamentFx } from './fx';
+import { TableFx, useTableFx, useTableNotices } from './fx';
 import { useTableFit, useTableSize } from './size';
 import { DealButton, EntryActions, useBounties, useTournamentInfo } from './InfoCard';
 import { NewPlayerChoice } from './TablePanel';
@@ -229,7 +229,7 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
   // Hráč, na kterého ukazuje myš: karta s informacemi v rohu u stolu.
   const [hoverSeat, setHoverSeat] = useState<number | null>(null);
   // Klepnutí (dotyk) na hráče kartu připne; zavře se klepnutím mimo hráče nebo znovu na něj.
-  const fx = useTournamentFx(tournamentId, view);
+  const fx = useTableFx(tableId, tournamentId, view);
   // Chipleader turnaje: kdo má nejvíc žetonů ze všech stolů (jednoznačně a při aspoň třech hráčích ve hře); u stolu má u jména korunu.
   const tourInfo = useTournamentInfo(tournamentId);
   // Odměny na hlavu pro kartu hráče: načítají se, jen když na někoho u stolu nějaká je (jinak žádný dotaz).
@@ -360,7 +360,7 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
             </button>
           </div>
         )}
-        {fx.length > 0 && <TableFx fx={fx} view={view} viewerSeat={view.viewerSeat ?? 0} spread={seatSpread(compactSeats, view.info.seatCount)} />}
+        {fx.length > 0 && <TableFx fx={fx} view={view} viewerSeat={viewerSeat} spread={spread} inBb={inBb} />}
         <StatusTakeoverFx
           takeovers={[crown.takeover, net.takeover]}
           posOf={(id) => {

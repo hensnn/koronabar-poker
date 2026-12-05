@@ -141,6 +141,30 @@ describe('server: Socket.IO brána s účty a oprávněními', () => {
     expect(server.ledger.balance(accounts.table('stul-1'))).toBe(2000);
   });
 
+  it('dokup u cash stolu ohlásí animaci všem u stolu (hráčům i divákům), nikomu jinému', async () => {
+    const { url, server } = await start({ table: { 'cash.topUpEnabled': true } });
+    const [pa, pc, pd] = [await player(server, 'Alice'), await player(server, 'Carol'), await player(server, 'Dan')];
+    const [a, c, d] = [await client(url, pa.cookie), await client(url, pc.cookie), await client(url, pd.cookie)];
+    type Fx = { tableId: string; e: { type: string; userId: string; chips: number } };
+    const got: Record<string, Fx[]> = { a: [], c: [], d: [] };
+    a.on('table:fx', (m: Fx) => got.a!.push(m));
+    c.on('table:fx', (m: Fx) => got.c!.push(m));
+    d.on('table:fx', (m: Fx) => got.d!.push(m));
+    expect((await call(a, 'table:join', { tableId: 'stul-1', seat: 0, amount: 500 })).ok).toBe(true);
+    expect((await call(c, 'table:subscribe', { tableId: 'stul-1' })).ok).toBe(true);
+    // usednutí animaci dokupu nespouští
+    expect(got.a).toEqual([]);
+    const before = server.tables.get('stul-1')!.viewFor(pa.userId).seats[0]!.stack;
+    expect((await call(a, 'table:topUp', { tableId: 'stul-1', amount: 200 })).ok).toBe(true);
+    await until(() => got.a!.length === 1 && got.c!.length === 1);
+    const added = server.tables.get('stul-1')!.viewFor(pa.userId).seats[0]!.stack - before;
+    expect(added).toBeGreaterThan(0);
+    expect(got.a![0]).toEqual({ tableId: 'stul-1', e: { type: 'topUp', userId: pa.userId, chips: added } });
+    expect(got.c![0]).toEqual(got.a![0]);
+    // kdo stůl nesleduje, nedostane nic
+    expect(got.d).toEqual([]);
+  });
+
   it('seznam diváků stolu: kdo se jen dívá, je v něm; kdo sedí, ne; po odpojení nebo usednutí zmizí', async () => {
     const { url, server } = await start();
     const [pa, pc] = [await player(server, 'Alice'), await player(server, 'Carol')];

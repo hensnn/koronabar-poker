@@ -1,6 +1,9 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TableView } from '@kb/game-core';
-import { acceptsView, clockOffsetFrom, dropView, netState, receiveTableView, resetViewTracking } from './net';
+import { acceptsView, clockOffsetFrom, FORWARDED, dropView, netState, receiveTableView, resetViewTracking } from './net';
 
 const view = (seq: number): TableView => ({ seq, handId: `h${seq}` }) as unknown as TableView;
 
@@ -47,5 +50,21 @@ describe('vyhlazený rozdíl hodin', () => {
     receiveTableView({ tableId: 't2', view: view(2), serverTime: 10_100 }, 9_300);
     expect(netState().clockOffset).toBe(800);
     dropView('t2');
+  });
+});
+
+describe('události ze serveru', () => {
+  // Chyba z 5. 12. 2026: animace dokupu poslouchala `table:fx`, ale klient ji ze spojení nepředával, takže se nikdy neukázala.
+  it('každá událost, kterou někdo v klientu odebírá přes onSocket, je v seznamu předávaných', () => {
+    const root = fileURLToPath(new URL('.', import.meta.url));
+    const used = new Map<string, string>();
+    for (const file of readdirSync(root, { recursive: true, encoding: 'utf8' })) {
+      if (!/\.tsx?$/.test(file) || /\.test\.tsx?$/.test(file)) continue;
+      const src = readFileSync(join(root, file), 'utf8');
+      for (const m of src.matchAll(/onSocket(?:<[^(]*>)?\(\s*'([^']+)'/g)) used.set(m[1]!, file);
+    }
+    expect(used.size).toBeGreaterThan(10);
+    expect(used.has('table:fx')).toBe(true);
+    for (const [event, file] of used) expect(FORWARDED, `${event} (${file})`).toContain(event);
   });
 });

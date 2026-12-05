@@ -1372,6 +1372,7 @@ export const cs: Record<string, string> = {
   'fx.rebuy': 'REBUY',
   'fx.addon': 'ADD-ON',
   'fx.reentry': 'NOVÝ VSTUP',
+  'fx.topUp': 'DOKUP',
   'fx.eliminated': 'Vyřazen',
   'fx.bounty': 'bounty',
   'fx.bountyWon': 'Bounty!',

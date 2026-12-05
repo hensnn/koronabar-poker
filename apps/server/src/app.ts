@@ -557,6 +557,8 @@ export async function buildServer(opts: ServerOptions = {}) {
         return;
       }
       if (e.type !== 'seat') return;
+      // A top-up at a cash table gets a short animation at the seat. The amount is public: the stack shows it anyway.
+      if (e.change === 'topUp') io.to(`table:${tableId}`).emit('table:fx', { tableId, e: { type: 'topUp', userId: e.userId, chips: e.chips } });
       const key = e.change === 'join' ? 'chat.sys.join' : e.change === 'leave' ? 'chat.sys.leave' : e.change === 'topUp' ? 'chat.sys.topUp' : null;
       if (!key) return;
       void (async () => {
