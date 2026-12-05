@@ -173,7 +173,8 @@ h3,
   aspect-ratio: 5 / 7;
   /* Index a barva vyplní celou kartu, aby byly čitelné i z dálky a na malých kartách soupeřů. */
   font-size: calc(var(--cw, var(--tk-size-cardWidth)) * var(--card-scale, 1) * var(--seat-card-k, 1) * 0.6);
-  transition: transform calc(var(--tk-anim-flip) * 1ms / var(--tk-anim-speed));
+  /* translate: plynulé povysunutí karty označené k ukázání (viz .tk-card-picked). */
+  transition: transform calc(var(--tk-anim-flip) * 1ms / var(--tk-anim-speed)), translate calc(var(--tk-anim-flip) * 1ms / var(--tk-anim-speed)) ease-out;
 }
 .tk-card-rank { line-height: 0.95; }
 .tk-card-suit { line-height: 1; font-size: 0.95em; }
@@ -541,6 +542,15 @@ h3,
 }
 .tk-card.tk-card-mark { box-shadow: 0 0 0 calc(var(--spacing) * 0.75) var(--tk-color-turnGlow); }
 .tk-card.tk-card-out { opacity: 0.55; transition: opacity calc(0.3s / var(--tk-anim-speed)) 0.5s; }
+/* Vlastní karta označená předem k ukázání po handě: povysunutá a s rámečkem, dokud se neukáže nebo označení nezrušíš.
+   Posun je samostatná vlastnost translate, aby se nepral s animací rozdání (ta používá transform). */
+.tk-card.tk-card-picked {
+  position: relative;
+  z-index: 2;
+  translate: 0 calc(var(--spacing) * -3);
+  box-shadow: 0 0 0 calc(var(--spacing) * 0.75) var(--tk-color-info), 0 0 calc(var(--spacing) * 3) var(--tk-color-info);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tk-card.tk-card-win { animation: tk-win-lift 0.01s linear forwards; }
 }

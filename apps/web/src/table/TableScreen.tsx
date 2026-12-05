@@ -44,6 +44,7 @@ import { TableFx, useTableFx, useTableNotices } from './fx';
 import { useTableFit, useTableSize } from './size';
 import { DealButton, EntryActions, useBounties, useTournamentInfo } from './InfoCard';
 import { NewPlayerChoice } from './TablePanel';
+import { canMarkCards, canShowCardsNow, marksFor, markToSend, toggleMark, type ShowMark } from './show-mark';
 
 interface Props {
   tableId: string;
@@ -193,6 +194,19 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // Karty označené předem k ukázání: jakmile je po handě smím ukázat, pošlou se samy (jednou za handu).
+  const [showMark, setShowMark] = useState<ShowMark | null>(null);
+  const markSent = useRef<string | null>(null);
+  useEffect(() => {
+    if (!view?.handId || !showMark) return;
+    if (showMark.handId !== view.handId) return setShowMark(null);
+    if (markSent.current === view.handId || !canShowCardsNow(view, userId)) return;
+    const which = markToSend(showMark.cards, view.seats.find((s) => s.playerId === userId)?.exposed);
+    markSent.current = view.handId;
+    setShowMark(null);
+    if (which !== null) void table.show(tableId, which);
+  }, [view, showMark, userId, tableId]);
+
   useEffect(() => {
     if (netStatus === 'online') void table.subscribe(tableId);
   }, [netStatus, tableId]);
@@ -340,7 +354,10 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
   // Co lze po handě ukázat (widget „Ukázat karty“ se ukazuje jen, když je co).
   const winSet = winningCards(view);
   const bigWin = winImpactPref === 'full' && !!view.winners && !!view.info.winImpact && view.winners.some((w) => w.amount >= view.info.winImpact!.bigBb * view.info.bigBlind);
-  const canShowCards = !!(view.winners && mine?.hasCards && info.showCards && (!view.seats.some((s) => s.playerId !== userId && s.cards) || (info.showCardsFolded && mine.status === 'folded')));
+  const canShowCards = canShowCardsNow(view, userId);
+  // Během handy si karty můžu označit předem (ukážou se samy, až to půjde); označení vidím jen já.
+  const canMark = canMarkCards(view, userId);
+  const marked = marksFor(showMark, view.handId);
   const canCallClock = !!(mine && view.actingSeat !== null && view.actingSeat !== mine.seat && mine.status !== 'folded' && !view.clockCalled);
   // Ukázání karet klepnutím na vlastní kartu: jen když je co ukázat, už ukázané karty nabídku zavřou. Nastavení „Výherní karty bez showdownu“
   // (neukazovat) jen říká, že se karty samy neukážou; dobrovolně je výherce smí ukázat vždy, proto se nabídka neskrývá.
@@ -490,7 +507,7 @@ export function TableScreen({ tableId, inBb, quickPost, quickPre, extra, modern 
                 // Karta hráče se otevírá jen ze jmenovky (najetí myší, klepnutí), ne z karet ani ze žetonů; z klávesnice při zaměření sedadla.
                 onFocus={seat ? (e) => e.target === e.currentTarget && e.currentTarget.matches(':focus-visible') && setHoverSeat(n) : undefined} onBlur={seat ? () => setHoverSeat((h) => (h === n ? null : h)) : undefined} style={{ left: `${pos.left}%`, top: `${pos.top}%`, zIndex: seatZ(n, seat) }}>
                 {seat ? (
-                  <Seat seat={seat} view={view} chipLeader={seat.playerId === crown.shown} bountyHunter={seat.playerId === net.shown} mine={seat.playerId === userId} offset={clockOffset} inBb={inBb} oddsPct={mainOdds?.entries.find((e) => e.seat === seat.seat)} sound={soundBubbles[seat.playerId]} action={actionBubbles[seat.seat]} deal={deal} dealFrom={view.buttonSeat !== null ? seatPosition(view.buttonSeat, viewerSeat, info.seatCount, spread) : undefined} dealTo={pos} bubbleSide={pos.top > 62 ? (pos.left < 50 ? 'left' : 'right') : undefined} compact={compactSeats} edge={pos.left < SEAT_EDGE ? 'left' : pos.left > 100 - SEAT_EDGE ? 'right' : undefined} onNameHover={(on) => setHoverSeat((h) => (on ? n : h === n ? null : h))} onNameClick={() => setPinnedSeat((p) => (p === n ? null : n))} onShowCard={seat.playerId === userId && showBar ? (i) => void run(table.show(tableId, i)) : undefined} />
+                  <Seat seat={seat} view={view} chipLeader={seat.playerId === crown.shown} bountyHunter={seat.playerId === net.shown} mine={seat.playerId === userId} offset={clockOffset} inBb={inBb} oddsPct={mainOdds?.entries.find((e) => e.seat === seat.seat)} sound={soundBubbles[seat.playerId]} action={actionBubbles[seat.seat]} deal={deal} dealFrom={view.buttonSeat !== null ? seatPosition(view.buttonSeat, viewerSeat, info.seatCount, spread) : undefined} dealTo={pos} bubbleSide={pos.top > 62 ? (pos.left < 50 ? 'left' : 'right') : undefined} compact={compactSeats} edge={pos.left < SEAT_EDGE ? 'left' : pos.left > 100 - SEAT_EDGE ? 'right' : undefined} onNameHover={(on) => setHoverSeat((h) => (on ? n : h === n ? null : h))} onNameClick={() => setPinnedSeat((p) => (p === n ? null : n))} onShowCard={seat.playerId === userId && showBar ? (i) => void run(table.show(tableId, i)) : undefined} marked={seat.playerId === userId && canMark ? marked : undefined} onMarkCard={seat.playerId === userId && canMark && view.handId ? (i) => setShowMark((m) => toggleMark(m, view.handId!, i)) : undefined} />
                 ) : info.tournament ? null : (
                   <button className="tk-seat-empty" disabled={seated} onClick={() => setDialog({ kind: 'join', seat: n })}>
                     {t('table.sit')}
@@ -755,6 +772,8 @@ function Seat({
   dealTo,
   bubbleSide,
   onShowCard,
+  marked,
+  onMarkCard,
   chipLeader = false,
   bountyHunter = false,
   compact = false,
@@ -771,6 +790,9 @@ function Seat({
   edge?: 'left' | 'right';
   /** Klepnutí na vlastní kartu ji ukáže (jen když je ukázání karet právě možné). */
   onShowCard?: (i: 0 | 1) => void;
+  /** Moje karty označené předem k ukázání (zvýrazní se a povysunou) a klepnutí, které označení přepne; jen během handy. */
+  marked?: readonly [boolean, boolean];
+  onMarkCard?: (i: 0 | 1) => void;
   /** Myš najela na jmenovku hráče nebo z ní odjela, resp. na jmenovku někdo klepl: otevírá a připíná kartu hráče. */
   onNameHover?: (on: boolean) => void;
   onNameClick?: () => void;
@@ -815,7 +837,9 @@ function Seat({
   const pct = oddsPct ? `${(oddsPct.win * 100).toFixed(view.info.oddsDecimals ?? 1)} %` : null;
   // Co hráč s kartami udělal: ukázal obě / jednu (po handě bez showdownu), odhodil je (muck), nebo se ještě rozhoduje.
   const shownCount = seat.exposed ? seat.exposed.filter((c) => c !== null).length : 0;
-  const revealLabel = seat.reveal === 'deciding' ? t('table.deciding') : seat.reveal === 'muck' ? (seat.cards ? t('table.muck') : null) : shownCount === 2 ? t('table.shownBoth') : shownCount === 1 ? t('table.shownOne') : null;
+  // Karty, které jsem si předem označil k ukázání (vidím jen já): štítek říká, co se po handě stane.
+  const markedCount = marked ? marked.filter((m, i) => m && !seat.exposed?.[i]).length : 0;
+  const revealLabel = seat.reveal === 'deciding' ? t('table.deciding') : seat.reveal === 'muck' ? (seat.cards ? t('table.muck') : null) : shownCount === 2 ? t('table.shownBoth') : shownCount === 1 ? t('table.shownOne') : markedCount > 0 ? `👁 ${t(markedCount === 2 ? 'table.markedNote.both' : 'table.markedNote.one')}` : null;
   // Rozdávání: karta se objeví ve svém „kroku“ a doletí od tlačítka; mimo rozdávání se nic nenastavuje.
   const dealDelay = (i: number) => deal?.delayMs(seat.seat, i);
   const dealFly = deal?.active && dealFrom && dealTo ? flyOffset(dealFrom, dealTo) : undefined;
@@ -838,7 +862,8 @@ function Seat({
               ? <span className="tk-seat-status tk-muck-in">{t('table.muck')}</span>
               : seat.cards && !(hideMine && !peek)
               ? seat.cards.map((c, i) => {
-                  const card = <CardView key={seat.exposed?.[i] ? `${c}-shown` : c} card={c} win={winSet ? winSet.has(c) : undefined} small={!mine} reveal={!mine} shown={seat.exposed?.[i] ? (mine ? 'self' : 'other') : undefined} delayMs={dealDelay(i)} fly={dealFly} />;
+                  const picked = !!marked?.[i] && !seat.exposed?.[i];
+                  const card = <CardView key={seat.exposed?.[i] ? `${c}-shown` : c} card={c} win={winSet ? winSet.has(c) : undefined} small={!mine} reveal={!mine} shown={seat.exposed?.[i] ? (mine ? 'self' : 'other') : undefined} picked={picked} delayMs={dealDelay(i)} fly={dealFly} />;
                   // Klepnutí na vlastní kartu po handě ji ukáže ostatním (stejně jako lišta v rohu stolu).
                   return onShowCard && !seat.exposed?.[i] ? (
                     <span key={c} role="button" tabIndex={0} className="cursor-pointer" title={t('table.tapToShow')} onClick={(e) => { e.stopPropagation(); onShowCard(i as 0 | 1); }} onKeyDown={(e) => {
@@ -848,11 +873,18 @@ function Seat({
                     }}>
                       {card}
                     </span>
+                  ) : onMarkCard ? (
+                    // Během handy: klepnutí kartu označí k ukázání (nebo označení zruší). Bez zaměření z klávesnice, aby
+                    // mezerník a Enter zůstaly klávesám hry.
+                    <span key={c} role="button" aria-pressed={picked} className="cursor-pointer" title={t(picked ? 'table.markedToShow' : 'table.markToShow')} onClick={(e) => { e.stopPropagation(); onMarkCard(i as 0 | 1); }}>
+                      {card}
+                    </span>
                   ) : (
                     card
                   );
                 })
-              : [0, 1].map((i) => <CardView key={seat.exposed?.[i] ? `x-${seat.exposed[i]}` : `${view.handId}-${i}`} card={seat.exposed?.[i] ?? null} small={!mine} reveal={!!seat.exposed?.[i]} shown={seat.exposed?.[i] ? 'other' : undefined} delayMs={dealDelay(i)} fly={dealFly} />)
+              : // My own hidden cards (ui.hideMyCards) keep the mark visible on their backs.
+                [0, 1].map((i) => <CardView key={seat.exposed?.[i] ? `x-${seat.exposed[i]}` : `${view.handId}-${i}`} card={seat.exposed?.[i] ?? null} small={!mine} reveal={!!seat.exposed?.[i]} shown={seat.exposed?.[i] ? 'other' : undefined} picked={!!marked?.[i] && !seat.exposed?.[i]} delayMs={dealDelay(i)} fly={dealFly} />)
             : status && !out && <span className="tk-seat-status">{status}</span>}
         </div>
         {seat.isDealer && (
