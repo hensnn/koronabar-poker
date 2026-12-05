@@ -178,6 +178,9 @@ export function SettingsPage() {
   const part: PartId | null = topic && partAsked in PARTS && PARTS[partAsked as PartId].topic === topic ? (partAsked as PartId) : null;
   const { themes } = useThemes();
   const [query, setQuery] = useState('');
+  // Hledání uvnitř jednoho tématu (např. „Všechna nastavení“ z okna u stolu); s jiným tématem začíná prázdné.
+  const [topicQuery, setTopicQuery] = useState('');
+  useEffect(() => setTopicQuery(''), [topic]);
   // Pro které zařízení se mění společná témata: Oboje (výchozí), nebo jen jeden druh zařízení (volí se v Pokročilém).
   const [chosen, setChosen] = useState<'both' | 'desktop' | 'phone'>('both');
   // Témata Telefon a Počítač mění vždy hodnoty svého zařízení, i když právě sedím u toho druhého.
@@ -334,6 +337,7 @@ export function SettingsPage() {
     if (wantedKey) navigate(`/nastaveni?tema=${topic}`);
   };
   const parts = (Object.keys(PARTS) as PartId[]).filter((id) => PARTS[id].topic === topic);
+  const topicQ = topicQuery.trim();
   return (
     <div className="flex flex-col gap-3">
       {head}
@@ -354,6 +358,12 @@ export function SettingsPage() {
         </Notice>
       )}
       {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
+      <input className="rounded-sm border border-line bg-surface px-3 py-2 text-text" type="search" placeholder={t('settings.searchTopic', { topic: t(`settings.topic.${topic}`) })} aria-label={t('settings.searchTopic', { topic: t(`settings.topic.${topic}`) })} value={topicQuery} onChange={(e) => setTopicQuery(e.target.value)} />
+      {topicQ ? (
+        // Hledá se ve všech nastaveních tématu (i v těch pod „Vše“), výsledek je plochý seznam.
+        remote && !other ? <Spinner label={t('app.loading')} /> : form((d) => keysOf[topic].has(d.key) && useful(d.key), { searchText: topicQ })
+      ) : (
+      <>
       {topic === 'advanced' && (
         <>
           <Card title={t('settings.advanced.device')} foldId="nastaveni|zarizeni">
@@ -421,6 +431,8 @@ export function SettingsPage() {
             form((d) => keysOf[topic].has(d.key) && useful(d.key), { bare: true })
           )}
         </>
+      )}
+      </>
       )}
     </div>
   );

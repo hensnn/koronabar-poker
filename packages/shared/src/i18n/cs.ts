@@ -1583,6 +1583,7 @@ export const cs: Record<string, string> = {
   'app.name': 'KoronaBar Poker',
   'settings.search': 'Hledat v nastavení (název, nápověda, hodnoty)…',
   'settings.searchNone': 'Nic neodpovídá hledanému výrazu.',
+  'settings.searchTopic': 'Hledat v tématu {topic}…',
   'settings.nothing': 'Nic k zobrazení.',
   'modal.back': '← Zpět',
   'modal.discardConfirm': 'Máš neuložené změny. Opravdu zavřít a zahodit je?',
