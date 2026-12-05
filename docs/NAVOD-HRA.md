@@ -276,7 +276,7 @@ Zrušený turnaj se vrátí celý: každému se vrátí všechny jeho platby (vs
 
 ## Ovládání oken s volbou a odmítnutí rebuy
 
-- V každém okně s malou volbou (buy-in, rebuy, add-on, hlasování o run it twice, ukázání karet…) jde výběr přepínat **kurzorovými šipkami** (vlevo/nahoru a vpravo/dolů) i klávesou **Tab**. První šipka zaměří hlavní tlačítko. Enter nebo mezerník ho potvrdí, Esc okno zavře.
+- V každém okně s malou volbou (buy-in, rebuy, add-on, hlasování o run it twice, ukázání karet…) jde výběr přepínat **kurzorovými šipkami** (vlevo/nahoru a vpravo/dolů) i klávesou **Tab**. První šipka zaměří hlavní tlačítko. Enter nebo mezerník ho potvrdí, Esc okno zavře. Výjimkou jsou okna **rebuy** a **add-onu**: ta zůstanou na obrazovce, dokud nezvolíš některé tlačítko (klepnutí vedle ani Esc je nezavřou), aby se nabídka nedala zavřít omylem.
 - Okno o **rebuy** má tlačítko **Odmítnout**. Použiješ ho, když sis během odpočtu automatické odpovědi rozmyslel a rebuy už nechceš: vypadneš hned a automatika už nic nekoupí. Okno **add-onu** má tlačítko **Ne** a funguje stejně.
 - **Výška sázky z klávesnice:** šipky ↑/↓ mění sázku po **malém blindu** (stejně kolečko myši), šipky ←/→ ji ladí **jemně po jedné jednotce**. Funguje i s fokusem na posuvníku.
 - **Žádost o dobití v peněžence** je ve výchozím stavu vypnutá (`economy.topupRequestsEnabled`, Správa → Nastavení → Ekonomika). Chybějící Korony řeší předschválený úvěr nebo přímo správce v Pokladně; kdo žádosti používat chce, zapne je přepínačem.
@@ -341,3 +341,11 @@ U každého tématu je v přehledu vidět současný stav (například „Zvuky 
 Ozubené kolo **⚙️** v liště stolu (na počítači i na telefonu, vždy jen jedno) otevře okno **Nastavení u stolu**. Jsou v něm nejčastější přepínače (zakrytí karet, klávesové zkratky nebo vibrace…), **Plánované tahy**, **Ukazování karet** a automatické odpovědi v turnaji, na telefonu oddíl **Zvuk** se všemi přepínači zvuku (na počítači je zvuk v liště pod 🔊) a oddíl **Velikost a rozložení**: na počítači velikost a umístění plochy hry, velikost stolu, měřítko okna, rozložení panelů a zapnutí mobilního rozložení; na telefonu velikost prvků, výška stolu, pořadí widgetů a vypnutí mobilního rozložení. Okno leží u dolního okraje, takže stůl zůstává vidět. Odkaz **Všechna nastavení** vede do Osobního nastavení.
 
 Ikony mají u stolu vždy jeden význam: 🔊 jsou přepínače zvuku, 🎺 zvukové emotikony, ⚙️ nastavení u stolu, 🧩 rozložení panelů, ⛶ celá obrazovka, ↗ chat ve velkém okně a 🔗 sdílení stolu v chatu.
+
+### Označení karet k ukázání, dokup a předvolby ve widgetu O hře
+
+- **Ukázat kartu předem:** během handy klepni na svou kartu (nebo postupně na obě). Karta se povysune a dostane rámeček a u sedadla se objeví štítek „👁 Ukážu 1 kartu“ nebo „Ukážu obě karty“. Jakmile handa skončí bez showdownu (všichni ostatní složili), označená karta se sama ukáže ostatním. Dalším klepnutím označení zrušíš; s novou handou se maže. Dokud se karta neukáže, nikdo jiný o označení neví. Kdo má zapnuté *Zakrýt moje karty* a hraje na telefonu, tomu klepnutí dál jen přepíná nahlédnutí do karet.
+- **Dokup u cash stolu** provází krátká animace u sedadla hráče: žetony a štítek „+částka · DOKUP“. Vidí ji všichni u stolu. Vypíná se společně s ostatními animacemi událostí (osobní nastavení).
+- **⚙️ ve widgetu O hře** (na počítači, v záhlaví widgetu) rozbalí předvolby: plánované tahy, v turnaji automatické odpovědi na rebuy a add-on a ukazování karet po handě. Stejné volby jsou dál v ⚙️ Nastavení u stolu; na telefonu jen tam.
+- **Hledání v tématu nastavení:** po otevření tématu v osobním nastavení (například **U stolu**) je nahoře pole *Hledat v tématu…*. Stačí napsat část názvu a ukážou se jen odpovídající volby.
+- **Hlasitost fanfáry koruny a podběráku** je ve výchozím stavu o pětinu nižší než dřív. Mění se v osobním nastavení volbou *Hlasitost zvuku změny statusu*: 100 % znamená stejně hlasitě jako ostatní zvuky hry, vyšší číslo hlasitěji.
