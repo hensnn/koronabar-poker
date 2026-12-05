@@ -48,6 +48,10 @@ describe('karty označené předem k ukázání', () => {
     expect(canMarkCards(view({ handId: null }), 'me')).toBe(false);
     expect(canMarkCards(view({ info: { showCards: false } }), 'me')).toBe(false);
     expect(canMarkCards(view({}, { hasCards: false, cards: null }), 'me')).toBe(false);
+    // složený hráč karty dál drží, označit si je smí i po foldu
+    expect(canMarkCards(view({}, { status: 'folded' }), 'me')).toBe(true);
+    // po handě bez showdownu se ukážou i jemu
+    expect(canShowCardsNow(view({ winners: [{ seat: 1, amount: 10 }] }, { status: 'folded' }), 'me')).toBe(true);
     // divák ani cizí hráč si nic neoznačí
     expect(canMarkCards(view(), 'nekdo')).toBe(false);
     expect(canMarkCards(view(), undefined)).toBe(false);
