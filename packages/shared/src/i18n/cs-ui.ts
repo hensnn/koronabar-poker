@@ -93,7 +93,7 @@ export const csUi: Record<string, string> = {
   'table.showdown.show': 'Ukázat karty',
   'table.showdown.muck': 'Muck (odhodit)',
   'table.keys.choice': 'Enter: {yes} · Esc: {no} · šipky přepínají',
-  'table.keys.offer': 'Enter: {yes} · Esc: rozhodnout později · šipky přepínají',
+  'table.keys.offer': 'Enter: {yes} · šipky přepínají · okno zůstane, dokud nezvolíš',
   'table.showdown.hint': 'Bez odpovědi se karty za {s} s odhodí (muck).',
   'table.showWinnerPrompt': 'Vyhrál jsi bez showdownu. Ukázat karty?',
   'table.keepHidden': 'Neukazovat',

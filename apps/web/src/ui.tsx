@@ -353,7 +353,7 @@ export function useArrowChoices(ref: { current: HTMLElement | null }, enabled = 
   }, [ref, enabled, selector, maxItems]);
 }
 
-export function Modal({ title, onClose, children, dirty = false, wide = false, fit = false, page = false, sizeKey, aside = false }: { title: string; onClose: () => void; children: ReactNode; /** Okno u dolního okraje a s průhlednějším pozadím: stůl za ním zůstane vidět (rozhodnutí během hry, např. nabídka add-onu). */ aside?: boolean; /** Neuložené změny: zavření se potvrzuje. */ dirty?: boolean; /** Širší okno pro tabulky. */ wide?: boolean; /** Okno se přizpůsobí šířce obsahu (tabulka se vejde bez posuvníku), nejvýš do šířky okna prohlížeče. */ fit?: boolean; /** Místo okna celá obrazovka s tlačítkem Zpět (formuláře nastavení: využijí všechno místo). */ page?: boolean; /** Okno má nastavitelnou velikost (tažení za pravý dolní roh); rozměry se pamatují v osobním nastavení `<klíč>Width` a `<klíč>Height`. */ sizeKey?: string }) {
+export function Modal({ title, onClose, children, dirty = false, wide = false, fit = false, page = false, sizeKey, aside = false, locked = false }: { title: string; onClose: () => void; children: ReactNode; /** Okno, na které se musí odpovědět (nabídka rebuy, add-onu): klepnutí vedle ani Escape ho nezavřou, zmizí až volbou tlačítka uvnitř. */ locked?: boolean; /** Okno u dolního okraje a s průhlednějším pozadím: stůl za ním zůstane vidět (rozhodnutí během hry, např. nabídka add-onu). */ aside?: boolean; /** Neuložené změny: zavření se potvrzuje. */ dirty?: boolean; /** Širší okno pro tabulky. */ wide?: boolean; /** Okno se přizpůsobí šířce obsahu (tabulka se vejde bez posuvníku), nejvýš do šířky okna prohlížeče. */ fit?: boolean; /** Místo okna celá obrazovka s tlačítkem Zpět (formuláře nastavení: využijí všechno místo). */ page?: boolean; /** Okno má nastavitelnou velikost (tažení za pravý dolní roh); rozměry se pamatují v osobním nastavení `<klíč>Width` a `<klíč>Height`. */ sizeKey?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useArrowChoices(ref);
   // What had the focus before the window opened, to give it back on close. Read while rendering: by the time effects
@@ -370,7 +370,10 @@ export function Modal({ title, onClose, children, dirty = false, wide = false, f
   closeRef.current = onClose;
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
+  const lockedRef = useRef(locked);
+  lockedRef.current = locked;
   const close = () => {
+    if (lockedRef.current) return;
     if (dirtyRef.current && !confirm(t('modal.discardConfirm'))) return;
     closeRef.current();
   };

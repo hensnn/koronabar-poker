@@ -395,7 +395,7 @@ function AutoHint({ auto, until, leftMs }: { auto: { at: number; yes: boolean } 
   return <p className="text-sm text-muted">{t('table.auto.counting', { answer: t(auto.yes ? 'table.auto.yes' : 'table.auto.no'), seconds })}</p>;
 }
 
-/** Jednorázová nabídka add-onu po skončení levelu: okno ano/ne s odpočtem. Zavře se odpovědí, vypršením času nebo křížkem (tlačítko u stolu zůstane). */
+/** Jednorázová nabídka add-onu po skončení levelu: okno ano/ne s odpočtem. Zavře se jen odpovědí nebo vypršením času; klepnutí vedle ani Escape ho neschovají. */
 export function AddonOfferDialog({ tour, tournamentId }: { tour: TournamentInfo | null; tournamentId: string | null }) {
   const until = tour?.me.addonOfferUntil ?? null;
   const [hidden, setHidden] = useState<number | null>(null);
@@ -427,7 +427,7 @@ export function AddonOfferDialog({ tour, tournamentId }: { tour: TournamentInfo 
     }
   };
   return (
-    <Modal aside title={t('tournament.addon')} onClose={() => setHidden(until)}>
+    <Modal aside locked title={t('tournament.addon')} onClose={() => setHidden(until)}>
       <div className="flex flex-col gap-3">
         <p>{t('tournament.addonOfferText', { cost: tour.addon.cost, chips: tour.addon.chips, seconds: Math.ceil(left / 1000) })}</p>
         <AutoHint auto={tour.me.autoAnswer} until={until} leftMs={left} />
@@ -512,7 +512,7 @@ export function RebuyDecisionDialog({ tour, tournamentId }: { tour: TournamentIn
     }
   };
   return (
-    <Modal aside title={decideTitle(tour.me)} onClose={() => setHidden(until)}>
+    <Modal aside locked title={decideTitle(tour.me)} onClose={() => setHidden(until)}>
       <div className="flex flex-col gap-3">
         <p>{decideText(tour.me, `${Math.ceil(left / 1000)} s`)}</p>
         <AutoHint auto={tour.me.autoAnswer} until={until} leftMs={left} />
